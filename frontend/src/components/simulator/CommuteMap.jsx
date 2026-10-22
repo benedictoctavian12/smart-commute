@@ -12,11 +12,22 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
 })
 
-function MapController({ centerCoords }) {
+function MapController({ centerCoords, originCoords, destCoords }) {
   const map = useMap()
+
   useEffect(() => {
-    if (centerCoords) map.flyTo(centerCoords, 13, { duration: 1.2 })
-  }, [centerCoords, map])
+    if (originCoords && destCoords) {
+      const bounds = L.latLngBounds([originCoords, destCoords])
+      if (bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [55, 55], maxZoom: 14, animate: true, duration: 1.0 })
+        return
+      }
+    }
+    if (centerCoords) {
+      map.flyTo(centerCoords, 13, { duration: 1.2 })
+    }
+  }, [centerCoords, originCoords, destCoords, map])
+
   return null
 }
 
@@ -30,6 +41,7 @@ function MapPicker({ onPick }) {
 export default function CommuteMap(props) {
   const {
     originCoords,
+    destCoords,
     onPickOrigin,
     activeFocus,
     routesPreview,
@@ -65,7 +77,11 @@ export default function CommuteMap(props) {
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             className="map-tiles-dark"
           />
-          <MapController centerCoords={activeFocus} />
+          <MapController
+            centerCoords={activeFocus}
+            originCoords={originCoords}
+            destCoords={destCoords}
+          />
           <MapPicker onPick={onPickOrigin} />
           <RouteLayers {...props} />
         </MapContainer>
@@ -78,9 +94,10 @@ export default function CommuteMap(props) {
         />
 
         {/* 4. Legend Mini */}
-        <div className="absolute bottom-3 left-3 z-[1000] bg-slate-950/85 backdrop-blur-md border border-slate-800 px-3 py-1 rounded-lg text-[11px] text-slate-400 flex items-center gap-3">
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500"></span> Rel Kereta</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-sky-400"></span> Jalan Raya</span>
+        <div className="absolute bottom-3 left-3 z-[1000] bg-slate-950/85 backdrop-blur-md border border-slate-800 px-3 py-1 rounded-lg text-[11px] text-slate-400 flex flex-wrap items-center gap-3">
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500"></span> Rel Kereta / Subway</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-sky-400"></span> Akses / Jalan Raya</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400 border border-white"></span> Stasiun Transit</span>
           <span className="hidden sm:inline text-slate-500">• Klik peta untuk titik asal</span>
         </div>
       </div>

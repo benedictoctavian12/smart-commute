@@ -158,13 +158,13 @@ class AnalyticsService:
                 is_selected=(selected_mode == "car")
             ),
             TransportOption(
-                mode="KRL / Angkutan Umum",
+                mode="KRL / Transit Rel",
                 key="krl",
                 duration_min=round(krl_dur, 1),
                 p_late=krl_p_late,
                 co2_grams=round(dist_km * 28, 1),
                 aqi_risk=f"Rendah ({krl_pm25} µg/m³ - Gerbong AC)",
-                detail="Transit rel KRL Jabodetabek. Kebal dari kemacetan jalan raya.",
+                detail="Jaringan Transit Rel / KRL / Metro Global. Kebal dari kemacetan jalan raya.",
                 is_selected=(selected_mode == "krl")
             )
         ]
