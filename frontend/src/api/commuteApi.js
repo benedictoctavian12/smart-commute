@@ -43,3 +43,41 @@ export async function analyzeRouteApi(payload) {
     throw err
   }
 }
+
+/**
+ * Fetch live Machine Learning model status, evaluation metrics, and dataset statistics
+ */
+export async function fetchMlStatus() {
+  try {
+    const res = await fetch(`${BACKEND_BASE_URL}/api/ml/status`, {
+      method: "GET",
+      headers: {
+        "Accept": "application/json"
+      }
+    })
+
+    return await handleResponse(res, "Failed to fetch ML engine status.")
+  } catch (err) {
+    console.error("Fetch ML status error:", err)
+    throw err
+  }
+}
+
+/**
+ * Trigger live dataset weather refresh and Random Forest model retraining
+ */
+export async function triggerMlRetrain() {
+  try {
+    const res = await fetch(`${BACKEND_BASE_URL}/api/ml/retrain`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      }
+    })
+
+    return await handleResponse(res, "Failed to retrain ML model.")
+  } catch (err) {
+    console.error("Trigger ML retrain error:", err)
+    throw err
+  }
+}

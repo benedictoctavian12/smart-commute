@@ -1,8 +1,53 @@
+import { useEffect, useState } from 'react'
+import { fetchMlStatus } from '../../api/commuteApi'
+
 export default function TelemetryBanner({ summary }) {
+    const [mlStatus, setMlStatus] = useState(null)
+
+    useEffect(() => {
+        let isMounted = true
+        fetchMlStatus()
+            .then((data) => {
+                if (isMounted) setMlStatus(data)
+            })
+            .catch(() => {})
+        return () => {
+            isMounted = false
+        }
+    }, [])
+
     if (!summary) return null
+
+    const mlTelemetry = summary.ml_telemetry
+    const accuracyPct =
+        mlTelemetry?.model_accuracy_pct ??
+        mlStatus?.accuracy_pct ??
+        mlStatus?.accuracy_percentage
 
     return (
     <div className="space-y-4">
+        {/* ML Engine Live Telemetry Indicator */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-md text-xs font-mono">
+            <div className="flex items-center gap-2 text-emerald-400">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="font-semibold">
+                    ML Engine: Active{accuracyPct !== undefined ? ` • Acc: ${Number(accuracyPct).toFixed(1)}%` : ''}
+                </span>
+            </div>
+            {mlTelemetry && (
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
+                    <span>
+                        Multiplier:{' '}
+                        <strong className="text-sky-400">{Number(mlTelemetry.congestion_multiplier).toFixed(2)}x</strong>
+                    </span>
+                    <span>
+                        HMM Delay Risk:{' '}
+                        <strong className="text-amber-400">{Math.round(Number(mlTelemetry.hidden_state_risk) * 100)}%</strong>
+                    </span>
+                </div>
+            )}
+        </div>
+
         {/* Banner Telemetri Metrik */}
         <div className="bg-slate-900/80 border border-slate-800/80 rounded-2xl p-5 shadow-lg grid grid-cols-2 lg:grid-cols-4 gap-4 text-center">
         <div className="p-2">
