@@ -67,7 +67,7 @@ where:
 Inspired by the **Bureau of Public Roads (BPR)** link-performance function $`T = T_{\text{ff}}\left[1 + \alpha(V/C)^\beta\right]`$, bimodal urban commuter demand curves, and **Highway Capacity Manual (HCM)** inclement-weather capacity reductions, the target congestion multiplier $`\mu \in [1.0, 2.85]`$ is computed as:
 
 ```math
-\mu = \operatorname{clip}\Big(1.0 + \Delta_{\text{core}} + \Delta_{\text{rain}} + \Delta_{\text{compound}} + \Delta_{\text{wind}} + \Delta_{\text{heat}} + \Delta_{\text{dist}},\; 1.0,\; 2.85\Big)
+\mu = \mathrm{clip}\Big(1.0 + \Delta_{\text{core}} + \Delta_{\text{rain}} + \Delta_{\text{compound}} + \Delta_{\text{wind}} + \Delta_{\text{heat}} + \Delta_{\text{dist}},\; 1.0,\; 2.85\Big)
 ```
 
 where each component is defined strictly as follows:
@@ -129,7 +129,7 @@ Let free-flow speed be $`v_{\text{ff}} = \dfrac{D_{\text{km}}}{T_{\text{ff,sec}}
 Gaussian observation noise $`\epsilon \sim \mathcal{N}(0, 0.035^2)`$ is added to form the stored dataset target $`\tilde{\mu}`$ and realized travel duration $`T_{\text{actual,sec}}`$:
 
 ```math
-\tilde{\mu} = \operatorname{clip}(\mu + \epsilon,\; 1.0,\; 2.9), \qquad T_{\text{actual,sec}} = T_{\text{ff,sec}} \cdot \tilde{\mu}
+\tilde{\mu} = \mathrm{clip}(\mu + \epsilon,\; 1.0,\; 2.9), \qquad T_{\text{actual,sec}} = T_{\text{ff,sec}} \cdot \tilde{\mu}
 ```
 
 ---
@@ -149,14 +149,14 @@ G(\mathcal{D}_m, \theta) = \frac{|\mathcal{D}_L|}{|\mathcal{D}_m|}\,\text{MSE}(\
 At inference time (`predict_congestion_multiplier`), predictions across all $`B = 120`$ trees are averaged and bounded to $`[1.0, 3.0]`$ (falling back to `compute_realistic_congestion_multiplier` if model loading fails):
 
 ```math
-\hat{y}(\mathbf{x}) = \frac{1}{B} \sum_{b=1}^{B} T_b(\mathbf{x}), \qquad \hat{\mu} = \operatorname{clip}\big(\hat{y}(\mathbf{x}),\; 1.0,\; 3.0\big)
+\hat{y}(\mathbf{x}) = \frac{1}{B} \sum_{b=1}^{B} T_b(\mathbf{x}), \qquad \hat{\mu} = \mathrm{clip}\big(\hat{y}(\mathbf{x}),\; 1.0,\; 3.0\big)
 ```
 
 #### Evaluation Metrics Reported on the Dashboard
 On the $`N = \vert{}\mathcal{D}_{\text{test}}\vert{}`$ hold-out samples, the pipeline computes and persists to `model_metadata.json`:
 
 ```math
-R^2 = 1 - \frac{\sum_{i=1}^{N} (y_i - \hat{y}_i)^2}{\sum_{i=1}^{N} (y_i - \bar{y})^2}, \qquad \text{Accuracy (\%)} = \operatorname{clip}\!\big(100 \cdot R^2,\; 0,\; 100\big)
+R^2 = 1 - \frac{\sum_{i=1}^{N} (y_i - \hat{y}_i)^2}{\sum_{i=1}^{N} (y_i - \bar{y})^2}, \qquad \text{Accuracy (\%)} = \mathrm{clip}\!\big(100 \cdot R^2,\; 0,\; 100\big)
 ```
 
 ```math
@@ -174,7 +174,7 @@ R^2 = 1 - \frac{\sum_{i=1}^{N} (y_i - \hat{y}_i)^2}{\sum_{i=1}^{N} (y_i - \bar{y
 - **Haversine Great-Circle Distance** ($`R = 6371.0\text{ km}`$):
 
 ```math
-d(\phi_1,\lambda_1;\phi_2,\lambda_2) = 2 R \operatorname{atan2}\!\left(\sqrt{a},\; \sqrt{1 - a}\right), \quad a = \sin^2\!\left(\frac{\Delta\phi}{2}\right) + \cos\phi_1\cos\phi_2\sin^2\!\left(\frac{\Delta\lambda}{2}\right)
+d(\phi_1,\lambda_1;\phi_2,\lambda_2) = 2 R \mathrm{atan2}\!\left(\sqrt{a},\; \sqrt{1 - a}\right), \quad a = \sin^2\!\left(\frac{\Delta\phi}{2}\right) + \cos\phi_1\cos\phi_2\sin^2\!\left(\frac{\Delta\lambda}{2}\right)
 ```
 
 - **Global Station Candidate Scoring** (`find_candidate_stations_global` via Photon Komoot / Nominatim):
@@ -195,24 +195,24 @@ t_{\text{access}} = \max\!\left(2.0,\; \frac{d_{\text{access}}}{v_{\text{eff}}} 
   - Rail line-haul (`fetch_brouter(..., profile="rail")`, validated up to $`4.5\times`$ straight-line inter-station distance):
 
 ```math
-t_{\text{rail}} = \max\!\left(3.0,\; \frac{d_{\text{rail}}}{45.0}\cdot 60\right), \qquad t_{\text{dwell}} = \min\!\big(15.0,\; 0.75\,N_{\text{stops}}\big), \qquad T_{\text{KRL,base}} = \operatorname{round}(t_{\text{FM}} + t_{\text{rail}} + t_{\text{LM}} + t_{\text{dwell}} + 5.0)
+t_{\text{rail}} = \max\!\left(3.0,\; \frac{d_{\text{rail}}}{45.0}\cdot 60\right), \qquad t_{\text{dwell}} = \min\!\big(15.0,\; 0.75\,N_{\text{stops}}\big), \qquad T_{\text{KRL,base}} = \mathrm{round}(t_{\text{FM}} + t_{\text{rail}} + t_{\text{LM}} + t_{\text{dwell}} + 5.0)
 ```
 
 - **Route Preview ML ETA Adjustment** (`_apply_ml_eta_to_routes`):
   - For road modes (`car` with $`k \in \{0,1\}`$, `motorcycle` with $`k=2`$ and baseline factors $`0.80\text{–}0.78`$ or $`32\text{ km/h}`$ shortcut speed):
 
 ```math
-\text{ETA}_{\text{road}} = \max\!\big(2,\; \operatorname{round}(T_{\text{ff,min}} \cdot \hat{\mu}_k)\big)
+\text{ETA}_{\text{road}} = \max\!\big(2,\; \mathrm{round}(T_{\text{ff,min}} \cdot \hat{\mu}_k)\big)
 ```
 
   - For multimodal rail (`krl`, $`k=3`$), only first/last-mile road segments absorb full street congestion while grade-separated rail receives $`8\%`$ spillover sensitivity:
 
 ```math
-\alpha_{\text{access}} = \operatorname{clip}\!\left(\frac{d_{\text{FM}} + d_{\text{LM}}}{\max(0.1,\; d_{\text{FM}} + d_{\text{LM}} + d_{\text{rail}})},\; 0.15,\; 0.65\right)
+\alpha_{\text{access}} = \mathrm{clip}\!\left(\frac{d_{\text{FM}} + d_{\text{LM}}}{\max(0.1,\; d_{\text{FM}} + d_{\text{LM}} + d_{\text{rail}})},\; 0.15,\; 0.65\right)
 ```
 
 ```math
-\mu_{\text{rail}} = 1.0 + 0.08(\hat{\mu}_3 - 1.0), \qquad \mu_{\text{eff}} = \alpha_{\text{access}}\,\hat{\mu}_3 + (1 - \alpha_{\text{access}})\,\mu_{\text{rail}}, \qquad \text{ETA}_{\text{krl}} = \max\!\big(3,\; \operatorname{round}(T_{\text{ff,min}} \cdot \mu_{\text{eff}})\big)
+\mu_{\text{rail}} = 1.0 + 0.08(\hat{\mu}_3 - 1.0), \qquad \mu_{\text{eff}} = \alpha_{\text{access}}\,\hat{\mu}_3 + (1 - \alpha_{\text{access}})\,\mu_{\text{rail}}, \qquad \text{ETA}_{\text{krl}} = \max\!\big(3,\; \mathrm{round}(T_{\text{ff,min}} \cdot \mu_{\text{eff}})\big)
 ```
 
 #### 2. Multi-Modal DSS Speed, Intersection Delay, Emissions & Exposure (`analytics_service.py`)
@@ -252,7 +252,7 @@ The road network transitions across three latent traffic states $`\mathcal{S} = 
 A composite congestion-weather severity index $`p \in [0.05, 0.95]`$ couples the ML-predicted congestion multiplier $`\hat{\mu}`$ and live precipitation $`P_{\text{mm}}`$:
 
 ```math
-c_{\text{score}} = \operatorname{clip}\!\left(\frac{\hat{\mu} - 1.0}{1.45},\; 0.0,\; 1.0\right), \quad r_{\text{score}} = \min\!\left(1.0,\; \frac{P_{\text{mm}}}{10.0}\right), \quad p = \operatorname{clip}\!\big(0.75\,c_{\text{score}} + 0.25\,r_{\text{score}},\; 0.05,\; 0.95\big)
+c_{\text{score}} = \mathrm{clip}\!\left(\frac{\hat{\mu} - 1.0}{1.45},\; 0.0,\; 1.0\right), \quad r_{\text{score}} = \min\!\left(1.0,\; \frac{P_{\text{mm}}}{10.0}\right), \quad p = \mathrm{clip}\!\big(0.75\,c_{\text{score}} + 0.25\,r_{\text{score}},\; 0.05,\; 0.95\big)
 ```
 
 The transition matrix $`A \in \mathbb{R}^{3\times 3}`$ is dynamically constructed and row-normalized ($`\tilde{A}_{ij} = A_{ij} / \sum_{k=0}^2 A_{ik}`$):
@@ -285,7 +285,7 @@ B = \begin{bmatrix} 1 - b_0 & b_0 \\ 1 - b_1 & b_1 \\ 1 - b_2 & b_2 \end{bmatrix
 Using the dominant ML-indicated state $`s^* = 2`$ if $`\hat{\mu} \ge 1.55`$ (else $`1`$ if $`\hat{\mu} \ge 1.25`$, else $`0`$) and observation index $`o^* = \mathbb{I}(\hat{\mu} \ge 1.45 \lor P_{\text{mm}} > 2.0)`$, the engine computes the 3-step joint trajectory likelihood and bounded **Hidden State Risk** $`R_{\text{HMM}}`$:
 
 ```math
-\mathcal{L}_{3} = P(Y_{1:3}=o^*, X_{1:3}=s^*) = \pi_{s^*} B_{s^*, o^*} \left(\tilde{A}_{s^*, s^*} B_{s^*, o^*}\right)^2, \qquad R_{\text{HMM}} = \operatorname{clip}\!\big(\pi_2 + 0.42\,\pi_1,\; 0.04,\; 0.98\big)
+\mathcal{L}_{3} = P(Y_{1:3}=o^*, X_{1:3}=s^*) = \pi_{s^*} B_{s^*, o^*} \left(\tilde{A}_{s^*, s^*} B_{s^*, o^*}\right)^2, \qquad R_{\text{HMM}} = \mathrm{clip}\!\big(\pi_2 + 0.42\,\pi_1,\; 0.04,\; 0.98\big)
 ```
 
 Finally, letting $`\Delta t_{\text{avail}} = t_{\text{target}} - t_{\text{dep}}`$ and mode time buffer $`\Delta t_{\text{buf},m} = \Delta t_{\text{avail}} - T_m`$, mode-specific late-arrival probabilities $`P_m(\text{Late})`$ are:
@@ -294,8 +294,8 @@ Finally, letting $`\Delta t_{\text{avail}} = t_{\text{target}} - t_{\text{dep}}`
 P_{\text{car}}(\text{Late}) = \begin{cases}
 0.99, & \Delta t_{\text{avail}} \le 0 \\
 \min(0.99,\; 0.86 + 0.12\,R_{\text{HMM}}), & \Delta t_{\text{buf,car}} < 0 \\
-\operatorname{clip}(0.45 + 0.35\,R_{\text{HMM}} - \rho_{\text{skill}},\; 0.15,\; 0.95), & 0 \le \Delta t_{\text{buf,car}} < 15 \\
-\operatorname{clip}(0.10 + 0.25\,R_{\text{HMM}} - \rho_{\text{skill}},\; 0.04,\; 0.75), & \Delta t_{\text{buf,car}} \ge 15
+\mathrm{clip}(0.45 + 0.35\,R_{\text{HMM}} - \rho_{\text{skill}},\; 0.15,\; 0.95), & 0 \le \Delta t_{\text{buf,car}} < 15 \\
+\mathrm{clip}(0.10 + 0.25\,R_{\text{HMM}} - \rho_{\text{skill}},\; 0.04,\; 0.75), & \Delta t_{\text{buf,car}} \ge 15
 \end{cases}
 ```
 
@@ -303,13 +303,13 @@ P_{\text{car}}(\text{Late}) = \begin{cases}
 P_{\text{moto}}(\text{Late}) = \begin{cases}
 0.95, & \Delta t_{\text{avail}} \le 0 \\
 \min(0.98,\; 0.82 + 0.14\,R_{\text{HMM}}), & \Delta t_{\text{buf,moto}} < 0 \\
-\operatorname{clip}(0.32 + 0.28\,R_{\text{HMM}} - \rho_{\text{skill}},\; 0.10,\; 0.90), & 0 \le \Delta t_{\text{buf,moto}} < 10 \\
-\operatorname{clip}(0.08 + 0.18\,R_{\text{HMM}} - \rho_{\text{skill}},\; 0.04,\; 0.60), & \Delta t_{\text{buf,moto}} \ge 10
+\mathrm{clip}(0.32 + 0.28\,R_{\text{HMM}} - \rho_{\text{skill}},\; 0.10,\; 0.90), & 0 \le \Delta t_{\text{buf,moto}} < 10 \\
+\mathrm{clip}(0.08 + 0.18\,R_{\text{HMM}} - \rho_{\text{skill}},\; 0.04,\; 0.60), & \Delta t_{\text{buf,moto}} \ge 10
 \end{cases}
 ```
 
 ```math
-P_{\text{krl}}(\text{Late}) = \operatorname{clip}\!\big(0.08 + 0.14\,R_{\text{HMM}},\; 0.06,\; 0.45\big)
+P_{\text{krl}}(\text{Late}) = \mathrm{clip}\!\big(0.08 + 0.14\,R_{\text{HMM}},\; 0.06,\; 0.45\big)
 ```
 
 ---
