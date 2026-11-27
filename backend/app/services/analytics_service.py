@@ -1,54 +1,258 @@
-from app.schemas.route_schema import TransportOption, RouteSummary, OptimalTimeRecommendation
+from datetime import datetime
+from typing import Any, Dict, Optional
+
+import numpy as np
+
+from app.ml.data_pipeline import is_rush_hour_flag, log_route_observation
+from app.ml.predictor import get_model_status, predict_congestion_multiplier
+from app.schemas.route_schema import (
+    OptimalTimeRecommendation,
+    RouteSummary,
+    TransportOption,
+)
+
 
 class AnalyticsService:
     @staticmethod
-    def get_traffic_multiplier(time_str: str, day_type: str):
-        """
-        Menghitung pengali hambatan lalu lintas Jakarta berdasarkan profil jam & hari.
-        """
+    def _parse_time_and_day(time_str: str, day_type: str):
         hours, minutes = map(int, time_str.split(":"))
-        t = hours + minutes / 60.0
-
+        hours = max(0, min(23, hours))
         if day_type == "holiday":
-            # Hari Libur Nasional: lalu lintas lengang
-            return 1.05, "Hari Libur Nasional (Lalu Lintas Sangat Lengang)"
-        
-        if day_type == "weekend":
-            # Akhir pekan (Sabtu-Minggu): Pagi lengang, sore/malam padat di area mall
-            if 12.0 <= t <= 20.0:
-                return 1.25, "Akhir Pekan (Padat Area Rekreasi & Perbelanjaan)"
-            return 1.10, "Akhir Pekan (Lancar / Lengang)"
-
-        # Hari Kerja (Senin - Jumat):
-        if 6.25 <= t < 7.25:
-            # 06:15 - 07:15
-            return 1.40, "Jam Sekolah (School Rush - Simpang & Arteri Padat)"
-        elif 7.25 <= t <= 9.25:
-            # 07:15 - 09:15
-            return 1.65, "Puncak Jam Kantor (Morning Peak - Macet Berat Koridor Arteri & Tol)"
-        elif 9.25 < t < 11.5:
-            # 09:15 - 11:30
-            return 1.15, "Jam Kerja Normal (Relatif Lancar)"
-        elif 11.5 <= t <= 13.5:
-            # 11:30 - 13:30
-            return 1.30, "Jam Istirahat / Kuliner (Padat Lokal)"
-        elif 16.5 <= t <= 19.5:
-            # 16:30 - 19:30
-            return 1.70, "Puncak Pulang Kantor (Evening Peak - Macet Total Arah Keluar Pusat Kota)"
-        elif 19.5 < t <= 21.0:
-            return 1.25, "Mulai Mengurai (Sedang)"
+            dow = 6
+            is_weekend = 1
+        elif day_type == "weekend":
+            dow = 5
+            is_weekend = 1
         else:
-            return 1.05, "Malam / Dini Hari (Lancar Bebas Hambatan)"
+            now_dow = datetime.now().weekday()
+            dow = now_dow if now_dow < 5 else 2
+            is_weekend = 0
+        is_rush = is_rush_hour_flag(hours, is_weekend)
+        return hours, minutes, dow, is_weekend, is_rush
 
     @staticmethod
-    def evaluate_options(dist_km: float, base_min: float, weather: dict, 
-                         selected_mode: str, driver_skill: str, 
-                         departure_time: str, day_type: str, target_arrival_time: str,
-                         origin_display: str, dest_display: str):
+    def get_traffic_multiplier(
+        time_str: str,
+        day_type: str,
+        dist_km: float = 15.0,
+        base_min: float = 35.0,
+        weather: Optional[dict] = None,
+        route_type: Any = 0,
+    ):
+        """
+        Compute ML-predicted traffic congestion multiplier using RandomForestRegressor
+        trained on temporal, route-complexity, and live meteorological features.
+        """
+        hours, _, dow, is_weekend, is_rush = AnalyticsService._parse_time_and_day(time_str, day_type)
+        w = weather or {}
+        temp_c = float(w.get("temp", 28.0))
+        precip_mm = float(w.get("precipitation", 0.0))
+        wind_kmh = float(w.get("wind_speed", 12.0))
+        ff_sec = max(60.0, float(base_min) * 60.0)
 
-        # 1. Hitung pengali trafik sesuai jam & hari
-        traffic_mult, traffic_desc = AnalyticsService.get_traffic_multiplier(departure_time, day_type)
-        is_rush = traffic_mult >= 1.40
+        traffic_mult = predict_congestion_multiplier(
+            hour_of_day=hours,
+            day_of_week=dow,
+            distance_km=dist_km,
+            free_flow_duration_sec=ff_sec,
+            route_type=route_type,
+            temperature_c=temp_c,
+            precipitation_mm=precip_mm,
+            wind_speed_kmh=wind_kmh,
+            is_weekend=is_weekend,
+            is_rush_hour=is_rush,
+        )
+
+        weather_tag = " + Rain Impact" if precip_mm > 0.1 else ""
+        if day_type == "holiday":
+            desc = f"ML Holiday Flow ({traffic_mult:.2f}x{weather_tag})"
+        elif day_type == "weekend":
+            flow_label = "Weekend Leisure Peak" if traffic_mult >= 1.25 else "Weekend Smooth Flow"
+            desc = f"ML {flow_label} ({traffic_mult:.2f}x{weather_tag})"
+        elif traffic_mult >= 1.60:
+            desc = f"ML Severe Peak Congestion ({traffic_mult:.2f}x • Rush Corridor{weather_tag})"
+        elif traffic_mult >= 1.35:
+            desc = f"ML Moderate-Heavy Traffic ({traffic_mult:.2f}x{weather_tag})"
+        elif traffic_mult >= 1.15:
+            desc = f"ML Normal Urban Flow ({traffic_mult:.2f}x{weather_tag})"
+        else:
+            desc = f"ML Free-Flow Corridor ({traffic_mult:.2f}x{weather_tag})"
+
+        return round(traffic_mult, 3), desc
+
+    @staticmethod
+    def compute_markov_hmm_state(traffic_mult: float, weather: dict, is_rush: bool) -> Dict[str, Any]:
+        """
+        Modulate 3-state Markov Chain (Free-Flow, Moderate, Congested) transition matrix A,
+        stationary distribution pi, and HMM emission probabilities B using the ML-predicted
+        congestion multiplier and live weather telemetry.
+        """
+        c_score = max(0.0, min(1.0, (float(traffic_mult) - 1.0) / 1.45))
+        precip = max(0.0, float(weather.get("precipitation", 0.0)))
+        r_score = min(1.0, precip / 10.0)
+        p = min(0.95, max(0.05, 0.75 * c_score + 0.25 * r_score))
+
+        # Row-stochastic 3x3 Transition Matrix A: [Free-Flow, Moderate, Congested]
+        a00 = max(0.12, 0.78 - 0.58 * p)
+        a01 = min(0.55, 0.18 + 0.36 * p)
+        a02 = max(0.02, 1.0 - a00 - a01)
+
+        a10 = max(0.08, 0.44 - 0.34 * p)
+        a11 = 0.36
+        a12 = max(0.05, 1.0 - a10 - a11)
+
+        a20 = max(0.04, 0.24 - 0.19 * p)
+        a21 = max(0.14, 0.40 - 0.20 * p)
+        a22 = max(0.10, 1.0 - a20 - a21)
+
+        A = np.array(
+            [
+                [a00, a01, a02],
+                [a10, a11, a12],
+                [a20, a21, a22],
+            ],
+            dtype=float,
+        )
+        A = A / A.sum(axis=1, keepdims=True)
+
+        # Stationary distribution pi satisfying pi @ A = pi via power iteration
+        pi = np.array([1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0], dtype=float)
+        for _ in range(40):
+            pi = pi @ A
+        pi = pi / pi.sum()
+
+        # HMM Emission Matrix B: P(Observation in [On-Time, Delayed] | Hidden State)
+        rush_shift = 0.05 if is_rush else 0.0
+        b_free_delay = min(0.25, 0.07 + 0.08 * r_score + rush_shift)
+        b_mod_delay = min(0.65, 0.28 + 0.22 * p + rush_shift)
+        b_cong_delay = min(0.94, 0.62 + 0.26 * p + rush_shift)
+
+        B = np.array(
+            [
+                [1.0 - b_free_delay, b_free_delay],
+                [1.0 - b_mod_delay, b_mod_delay],
+                [1.0 - b_cong_delay, b_cong_delay],
+            ],
+            dtype=float,
+        )
+
+        # 3-step joint likelihood P(Y; X) along dominant ML-indicated state trajectory
+        dominant_state = 2 if traffic_mult >= 1.55 else (1 if traffic_mult >= 1.25 else 0)
+        obs_idx = 1 if (traffic_mult >= 1.45 or precip > 2.0) else 0
+        joint_likelihood = (
+            pi[dominant_state]
+            * B[dominant_state, obs_idx]
+            * A[dominant_state, dominant_state]
+            * B[dominant_state, obs_idx]
+            * A[dominant_state, dominant_state]
+            * B[dominant_state, obs_idx]
+        )
+
+        hidden_state_risk = min(0.98, max(0.04, float(pi[2] + 0.42 * pi[1])))
+
+        try:
+            model_acc = float(get_model_status().get("accuracy_pct", 90.0))
+        except Exception:
+            model_acc = 90.0
+
+        return {
+            "congestion_multiplier": round(float(traffic_mult), 3),
+            "model_type": "Random Forest Regressor",
+            "model_accuracy_pct": round(model_acc, 2),
+            "stationary_distribution": {
+                "free_flow": round(float(pi[0]), 4),
+                "moderate": round(float(pi[1]), 4),
+                "congested": round(float(pi[2]), 4),
+            },
+            "transition_matrix": [[round(float(val), 4) for val in row] for row in A],
+            "emission_matrix": [[round(float(val), 4) for val in row] for row in B],
+            "joint_likelihood": round(float(joint_likelihood), 6),
+            "hidden_state_risk": round(float(hidden_state_risk), 4),
+        }
+
+    @staticmethod
+    def evaluate_options(
+        dist_km: float,
+        base_min: float,
+        weather: dict,
+        selected_mode: str,
+        driver_skill: str,
+        departure_time: str,
+        day_type: str,
+        target_arrival_time: str,
+        origin_display: str,
+        dest_display: str,
+    ):
+        hours, _, dow, is_weekend, is_rush_flag = AnalyticsService._parse_time_and_day(departure_time, day_type)
+        temp_c = float(weather.get("temp", 28.0))
+        precip_mm = float(weather.get("precipitation", 0.0))
+        wind_kmh = float(weather.get("wind_speed", 12.0))
+        w_code = int(weather.get("weather_code", 1))
+        ff_sec = max(60.0, float(base_min) * 60.0)
+
+        # 1. ML-predicted congestion multiplier for selected mode & corridor
+        traffic_mult, traffic_desc = AnalyticsService.get_traffic_multiplier(
+            departure_time,
+            day_type,
+            dist_km=dist_km,
+            base_min=base_min,
+            weather=weather,
+            route_type=selected_mode,
+        )
+        car_ml_mult = predict_congestion_multiplier(
+            hour_of_day=hours,
+            day_of_week=dow,
+            distance_km=dist_km,
+            free_flow_duration_sec=ff_sec,
+            route_type=0,
+            temperature_c=temp_c,
+            precipitation_mm=precip_mm,
+            wind_speed_kmh=wind_kmh,
+            is_weekend=is_weekend,
+            is_rush_hour=is_rush_flag,
+        )
+        moto_ml_mult = predict_congestion_multiplier(
+            hour_of_day=hours,
+            day_of_week=dow,
+            distance_km=dist_km,
+            free_flow_duration_sec=ff_sec,
+            route_type=2,
+            temperature_c=temp_c,
+            precipitation_mm=precip_mm,
+            wind_speed_kmh=wind_kmh,
+            is_weekend=is_weekend,
+            is_rush_hour=is_rush_flag,
+        )
+        krl_ml_mult = predict_congestion_multiplier(
+            hour_of_day=hours,
+            day_of_week=dow,
+            distance_km=dist_km,
+            free_flow_duration_sec=ff_sec,
+            route_type=3,
+            temperature_c=temp_c,
+            precipitation_mm=precip_mm,
+            wind_speed_kmh=wind_kmh,
+            is_weekend=is_weekend,
+            is_rush_hour=is_rush_flag,
+        )
+
+        is_rush = traffic_mult >= 1.38
+        hmm_state = AnalyticsService.compute_markov_hmm_state(traffic_mult, weather, is_rush)
+        hmm_risk = hmm_state["hidden_state_risk"]
+
+        # Log live route observation into ML telemetry dataset
+        log_route_observation(
+            hour_of_day=hours,
+            day_of_week=dow,
+            distance_km=dist_km,
+            free_flow_duration_sec=ff_sec,
+            route_type=selected_mode,
+            temperature_c=temp_c,
+            precipitation_mm=precip_mm,
+            wind_speed_kmh=wind_kmh,
+            weather_code=w_code,
+            source="analyze_telemetry",
+        )
 
         # Simpang lampu merah & penalti per lampu
         num_intersections = max(2, int(dist_km / 1.5))
@@ -74,66 +278,63 @@ class AnalyticsService:
             late_relief = 0.0
             skill_note = "Skill Normal (Mengalir ikut arus lalu lintas)"
 
-        # ==========================================
-        # MODA 1: MOBIL PRIBADI
-        # ==========================================
-        # Kecepatan dasar mobil Jakarta disesuaikan secara dinamis dengan pengali kemacetan
-        car_speed = max(11.0, 26.0 / (traffic_mult ** 0.8)) * speed_mult
-        car_drive_min = (dist_km / car_speed) * 60.0
-        car_lights = num_intersections * delay_per_light * light_penalty_mult
-        car_rain = 1.30 if weather["is_raining"] else 1.0
-        parking_time = 8.0 if driver_skill == "pro" else 12.0
-        car_dur = (car_drive_min + car_lights) * car_rain + parking_time
-
-        # Hitung peluang telat terhadap target kedatangan
+        # Hitung jendela waktu tersedia
         dep_h, dep_m = map(int, departure_time.split(":"))
         tar_h, tar_m = map(int, target_arrival_time.split(":"))
         available_window = (tar_h * 60 + tar_m) - (dep_h * 60 + dep_m)
-        
+
+        # ==========================================
+        # MODA 1: MOBIL PRIBADI (ML-Powered ETA + HMM Risk)
+        # ==========================================
+        car_speed = max(11.0, 28.0 / (car_ml_mult ** 0.75)) * speed_mult
+        car_drive_min = (dist_km / car_speed) * 60.0
+        car_lights = num_intersections * delay_per_light * light_penalty_mult
+        parking_time = 8.0 if driver_skill == "pro" else 12.0
+        car_dur = car_drive_min + car_lights + parking_time
+
         if available_window > 0:
             car_buffer = available_window - car_dur
             if car_buffer < 0:
-                car_p_late = 0.95
+                car_p_late = min(0.99, 0.86 + 0.12 * hmm_risk)
             elif car_buffer < 15:
-                car_p_late = 0.65 - late_relief
+                car_p_late = min(0.95, max(0.15, 0.45 + 0.35 * hmm_risk - late_relief))
             else:
-                car_p_late = max(0.05, 0.25 - late_relief)
+                car_p_late = min(0.75, max(0.04, 0.10 + 0.25 * hmm_risk - late_relief))
         else:
             car_p_late = 0.99
 
         car_pm25 = round(ambient_pm25 * 0.20, 1)
 
         # ==========================================
-        # MODA 2: SEPEDA MOTOR
+        # MODA 2: SEPEDA MOTOR (ML-Powered ETA + HMM Risk)
         # ==========================================
-        moto_speed = max(18.0, 38.0 / (traffic_mult ** 0.4)) * speed_mult
+        moto_speed = max(16.0, 39.0 / (moto_ml_mult ** 0.48)) * speed_mult
         moto_drive_min = (dist_km / moto_speed) * 60.0
         moto_lights = num_intersections * 0.4 * light_penalty_mult
-        moto_rain = 1.45 if weather["is_raining"] else 1.0
-        motor_dur = (moto_drive_min + moto_lights) * moto_rain + 4.0
+        motor_dur = moto_drive_min + moto_lights + 4.0
 
         if available_window > 0:
             moto_buffer = available_window - motor_dur
             if moto_buffer < 0:
-                moto_p_late = 0.90
+                moto_p_late = min(0.98, 0.82 + 0.14 * hmm_risk)
             elif moto_buffer < 10:
-                moto_p_late = 0.45 - late_relief
+                moto_p_late = min(0.90, max(0.10, 0.32 + 0.28 * hmm_risk - late_relief))
             else:
-                moto_p_late = max(0.05, 0.15 - late_relief)
+                moto_p_late = min(0.60, max(0.04, 0.08 + 0.18 * hmm_risk - late_relief))
         else:
             moto_p_late = 0.95
 
         motor_pm25 = ambient_pm25
 
         # ==========================================
-        # MODA 3: KRL COMMUTER LINE
+        # MODA 3: KRL COMMUTER LINE (Access Leg ML + Grade-Separated Rail)
         # ==========================================
-        # Kereta bebas macet jalan raya, hanya terpengaruh headway jam sibuk (tiap 5 mnt vs 10 mnt)
         headway = 5.0 if is_rush else 9.0
         rail_speed = 42.0
         rail_dur = (dist_km / rail_speed) * 60.0
-        krl_dur = 13.0 + headway + rail_dur + 11.0
-        krl_p_late = 0.12 if not weather["is_raining"] else 0.20
+        access_delay = 18.0 * (0.65 + 0.35 * krl_ml_mult)
+        krl_dur = access_delay + headway + rail_dur + 6.0
+        krl_p_late = round(min(0.45, max(0.06, 0.08 + 0.14 * hmm_risk)), 2)
         krl_pm25 = round(ambient_pm25 * 0.45, 1)
 
         raw_options = [
@@ -144,8 +345,8 @@ class AnalyticsService:
                 p_late=round(moto_p_late, 2),
                 co2_grams=round(dist_km * 103, 1),
                 aqi_risk=f"Tinggi ({motor_pm25} µg/m³ PM2.5)",
-                detail=f"Manuver roda dua. {skill_note}.",
-                is_selected=(selected_mode == "motorcycle")
+                detail=f"Manuver roda dua (ML {moto_ml_mult:.2f}x). {skill_note}.",
+                is_selected=(selected_mode == "motorcycle"),
             ),
             TransportOption(
                 mode="Mobil Pribadi",
@@ -154,8 +355,8 @@ class AnalyticsService:
                 p_late=round(car_p_late, 2),
                 co2_grams=round(dist_km * 192, 1),
                 aqi_risk=f"Sangat Rendah ({car_pm25} µg/m³ - Terfilter AC)",
-                detail=f"Kabin berfilter AC. {skill_note}.",
-                is_selected=(selected_mode == "car")
+                detail=f"Kabin berfilter AC (ML {car_ml_mult:.2f}x). {skill_note}.",
+                is_selected=(selected_mode == "car"),
             ),
             TransportOption(
                 mode="KRL / Transit Rel",
@@ -164,26 +365,35 @@ class AnalyticsService:
                 p_late=krl_p_late,
                 co2_grams=round(dist_km * 28, 1),
                 aqi_risk=f"Rendah ({krl_pm25} µg/m³ - Gerbong AC)",
-                detail="Jaringan Transit Rel / KRL / Metro Global. Kebal dari kemacetan jalan raya.",
-                is_selected=(selected_mode == "krl")
-            )
+                detail=f"Jaringan Transit Rel Global (First/Last-Mile ML {krl_ml_mult:.2f}x). Kebal macet jalan raya.",
+                is_selected=(selected_mode == "krl"),
+            ),
         ]
 
         best_opt = min(raw_options, key=lambda x: (x.p_late * 0.65 + (x.co2_grams / 1000) * 0.35))
         for opt in raw_options:
-            opt.recommended = (opt.key == best_opt.key)
+            opt.recommended = opt.key == best_opt.key
 
         # 4. Rekomendasi Jam Berangkat Cerdas (Optimal Departure Window)
-        # Hitung jika berangkat 30 menit lebih awal untuk menghindari puncak jam kantor
+        earlier_time = f"{max(5, dep_h - 1):02d}:{dep_m:02d}"
         earlier_mult, _ = AnalyticsService.get_traffic_multiplier(
-            f"{max(5, dep_h - 1):02d}:{dep_m:02d}", day_type
+            earlier_time,
+            day_type,
+            dist_km=dist_km,
+            base_min=base_min,
+            weather=weather,
+            route_type=selected_mode,
         )
-        saved_mins = int(car_dur * (traffic_mult - earlier_mult) / traffic_mult) if traffic_mult > 1.3 else 0
-        
+        saved_mins = int(car_dur * (traffic_mult - earlier_mult) / max(1.0, traffic_mult)) if traffic_mult > 1.25 else 0
+
         opt_rec = OptimalTimeRecommendation(
-            recommended_departure=f"{max(5, dep_h - 1):02d}:{dep_m:02d}" if saved_mins > 10 else departure_time,
+            recommended_departure=earlier_time if saved_mins > 10 else departure_time,
             saved_minutes=max(0, saved_mins),
-            advice=f"Berangkat sebelum puncak jam kerja ({max(5, dep_h - 1):02d}:{dep_m:02d}) menghemat ~{saved_mins} menit di jalan." if saved_mins > 10 else "Waktu keberangkatan Anda sudah berada di luar jam macet parah."
+            advice=(
+                f"Berangkat sebelum puncak jam kerja ({earlier_time}) menghemat ~{saved_mins} menit di jalan."
+                if saved_mins > 10
+                else "Waktu keberangkatan Anda sudah berada di luar jam macet parah."
+            ),
         )
 
         summary = RouteSummary(
@@ -196,7 +406,8 @@ class AnalyticsService:
             day_status="Hari Kerja (Weekday)" if day_type == "weekday" else ("Akhir Pekan" if day_type == "weekend" else "Hari Libur"),
             traffic_status="Macet Padat" if is_rush else "Lancar / Normal",
             traffic_factor_desc=traffic_desc,
-            optimal_window=opt_rec
+            optimal_window=opt_rec,
+            ml_telemetry=hmm_state,
         )
 
         return summary, raw_options

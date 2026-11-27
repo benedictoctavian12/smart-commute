@@ -48,3 +48,4 @@ class RouteSummary(BaseModel):
     traffic_status: str
     traffic_factor_desc: str
     optimal_window: OptimalTimeRecommendation
+    ml_telemetry: Optional[Dict[str, Any]] = None

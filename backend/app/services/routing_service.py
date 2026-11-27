@@ -1,8 +1,13 @@
 import asyncio
+from datetime import datetime
 import httpx
 import math
 import re
 from typing import List, Dict, Any, Optional, Tuple
+
+from app.ml.data_pipeline import log_route_observation
+from app.ml.predictor import predict_congestion_multiplier
+from app.services.weather_service import WeatherService
 
 OSRM_CAR_URL = "https://router.project-osrm.org/route/v1/driving"
 OSM_DE_FOOT_URL = "https://routing.openstreetmap.de/routed-foot/route/v1/foot"
@@ -523,15 +528,118 @@ async def build_global_transit_routes(
     return results
 
 
-async def get_route_possibilities(origin_coords: List[float], dest_coords: List[float], mode: str = "car") -> List[Dict[str, Any]]:
+def _resolve_time_context(departure_time: Optional[str], day_type: str) -> Tuple[int, int, int]:
+    """Resolve (hour_of_day, day_of_week, is_weekend) from departure time or current clock."""
+    now = datetime.now()
+    hour = now.hour
+    if departure_time and ":" in departure_time:
+        try:
+            hour = max(0, min(23, int(departure_time.split(":")[0])))
+        except Exception:
+            hour = now.hour
+
+    if day_type in ("weekend", "holiday"):
+        dow = 6 if day_type == "holiday" else 5
+        return hour, dow, 1
+
+    dow = now.weekday() if now.weekday() < 5 else 1
+    return hour, dow, 0
+
+
+def _apply_ml_eta_to_routes(
+    routes: List[Dict[str, Any]],
+    mode: str,
+    weather: Dict[str, Any],
+    hour_of_day: int,
+    day_of_week: int,
+    is_weekend: int,
+) -> List[Dict[str, Any]]:
+    """Adjust route durations using ML-predicted congestion multiplier and log primary observation."""
+    if not routes:
+        return routes
+
+    temp_c = float(weather.get("temp", 28.0))
+    precip_mm = float(weather.get("precipitation", 0.0))
+    wind_kmh = float(weather.get("wind_speed", 12.0))
+    w_code = int(weather.get("weather_code", 1))
+
+    for idx, route in enumerate(routes):
+        dist_km = max(0.2, float(route.get("distance_km") or 1.0))
+        free_flow_min = max(1.0, float(route.get("duration_minutes") or 5.0))
+        free_flow_sec = free_flow_min * 60.0
+
+        if mode == "krl":
+            rt = 3
+        elif mode == "motorcycle":
+            rt = 2
+        else:
+            rt = 0 if idx == 0 else 1
+
+        ml_mult = predict_congestion_multiplier(
+            hour_of_day=hour_of_day,
+            day_of_week=day_of_week,
+            distance_km=dist_km,
+            free_flow_duration_sec=free_flow_sec,
+            route_type=rt,
+            temperature_c=temp_c,
+            precipitation_mm=precip_mm,
+            wind_speed_kmh=wind_kmh,
+            is_weekend=is_weekend,
+        )
+
+        if mode == "krl" and isinstance(route.get("segments"), dict):
+            seg = route["segments"]
+            d_access = float(seg.get("first_mile_km", 0.0)) + float(seg.get("last_mile_km", 0.0))
+            d_rail = float(seg.get("rail_km", 0.0))
+            total_d = max(0.1, d_access + d_rail)
+            access_ratio = min(0.65, max(0.15, d_access / total_d))
+            rail_mult = 1.0 + 0.08 * (ml_mult - 1.0)
+            effective_mult = access_ratio * ml_mult + (1.0 - access_ratio) * rail_mult
+            adjusted_min = max(3, round(free_flow_min * effective_mult))
+        else:
+            adjusted_min = max(2, round(free_flow_min * ml_mult))
+
+        route["free_flow_minutes"] = round(free_flow_min, 1)
+        route["duration_minutes"] = adjusted_min
+        route["ml_congestion_multiplier"] = round(ml_mult, 3)
+        route["ml_powered"] = True
+
+        if idx == 0:
+            log_route_observation(
+                hour_of_day=hour_of_day,
+                day_of_week=day_of_week,
+                distance_km=dist_km,
+                free_flow_duration_sec=free_flow_sec,
+                route_type=rt,
+                temperature_c=temp_c,
+                precipitation_mm=precip_mm,
+                wind_speed_kmh=wind_kmh,
+                weather_code=w_code,
+                source="route_preview_telemetry",
+            )
+
+    return routes
+
+
+async def get_route_possibilities(
+    origin_coords: List[float],
+    dest_coords: List[float],
+    mode: str = "car",
+    departure_time: Optional[str] = None,
+    day_type: str = "weekday",
+    weather: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, Any]]:
     orig_lat, orig_lng = origin_coords[0], origin_coords[1]
     dest_lat, dest_lng = dest_coords[0], dest_coords[1]
+    live_weather = weather if weather is not None else await WeatherService.get_live_weather(orig_lat, orig_lng)
+    hour_of_day, day_of_week, is_weekend = _resolve_time_context(departure_time, day_type)
 
     # ==========================================================
     # MODA 1: TRANSIT / KERETA / KRL / METRO GLOBAL (MULTIMODA)
     # ==========================================================
     if mode == "krl":
-        return await build_global_transit_routes(orig_lat, orig_lng, dest_lat, dest_lng)
+        routes = await build_global_transit_routes(orig_lat, orig_lng, dest_lat, dest_lng)
+        return _apply_ml_eta_to_routes(routes, mode, live_weather, hour_of_day, day_of_week, is_weekend)
 
     # ==========================================================
     # MODA 2: MOBIL PRIBADI (JALAN RAYA & TOL)
@@ -562,7 +670,7 @@ async def get_route_possibilities(origin_coords: List[float], dest_coords: List[
                 "coordinates": coords,
                 "mode_type": "car"
             })
-        return results
+        return _apply_ml_eta_to_routes(results, mode, live_weather, hour_of_day, day_of_week, is_weekend)
 
     # ==========================================================
     # MODA 3: SEPEDA MOTOR (RUTE NON-TOL & JALAN TIKUS NYATA)
@@ -622,4 +730,4 @@ async def get_route_possibilities(origin_coords: List[float], dest_coords: List[
                 "mode_type": "motorcycle"
             })
 
-        return results
+        return _apply_ml_eta_to_routes(results, mode, live_weather, hour_of_day, day_of_week, is_weekend)
