@@ -1,0 +1,29 @@
+{
+  "status": "active",
+  "model_type": "Random Forest Regressor",
+  "algorithm": "RandomForestRegressor",
+  "last_trained_at": "2026-11-27T05:05:17.187638+00:00",
+  "total_records": 2043,
+  "recent_24h_records": 363,
+  "recent_7d_records": 723,
+  "train_samples": 1634,
+  "test_samples": 409,
+  "r2_score": 0.9788,
+  "accuracy_pct": 97.88,
+  "accuracy_percentage": 97.88,
+  "mae": 0.0394,
+  "rmse": 0.054,
+  "feature_importances": {
+    "precipitation_mm": 0.5568,
+    "is_rush_hour": 0.3299,
+    "hour_of_day": 0.0634,
+    "route_type": 0.0341,
+    "wind_speed_kmh": 0.0035,
+    "temperature_c": 0.0034,
+    "distance_km": 0.0032,
+    "day_of_week": 0.0027,
+    "free_flow_duration_sec": 0.0025,
+    "is_weekend": 0.0003
+  },
+  "schedule_interval_hours": 24
+}
