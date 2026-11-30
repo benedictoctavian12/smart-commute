@@ -5,7 +5,7 @@ from app.ml.delay_risk.delay_store import log_delay_observation
 from app.schemas.route_schema import AnalyzeCommuteRequest, RoutePreviewRequest
 from app.services.analytics_service import AnalyticsService
 from app.services.markov_hmm import parse_time_and_day
-from app.services.routing_service import get_route_possibilities
+from app.services.routing_services import get_route_possibilities
 from app.services.weather_service import WeatherService
 
 router = APIRouter(prefix="/api", tags=["Commute Routing & DSS"])
