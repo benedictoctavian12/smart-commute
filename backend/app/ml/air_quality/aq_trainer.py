@@ -1,0 +1,90 @@
+import json
+import os
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict
+
+import joblib
+import numpy as np
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.model_selection import train_test_split
+
+from app.ml.air_quality.aq_fetcher import (
+    AQ_FEATURE_COLUMNS,
+    AQ_TARGET_COLUMN,
+    ensure_aq_dataset,
+)
+
+ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "artifacts"
+AQ_MODEL_PATH = ARTIFACTS_DIR / "air_quality_model.joblib"
+AQ_METADATA_PATH = ARTIFACTS_DIR / "air_quality_metadata.json"
+AQ_TRAINING_LOCK = threading.Lock()
+
+
+def train_air_quality_model(refresh_data: bool = False) -> Dict[str, Any]:
+    """
+    Train GradientBoostingRegressor (80/20 split) to predict actual PM2.5 (µg/m³),
+    persist air_quality_model.joblib and evaluation metrics (R², MAE, RMSE).
+    """
+    with AQ_TRAINING_LOCK:
+        ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+        df = ensure_aq_dataset(refresh=refresh_data)
+        X = df[AQ_FEATURE_COLUMNS].copy()
+        y = df[AQ_TARGET_COLUMN].astype(float)
+
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, test_size=0.20, random_state=42
+        )
+
+        model = GradientBoostingRegressor(
+            n_estimators=140,
+            learning_rate=0.08,
+            max_depth=5,
+            min_samples_split=4,
+            min_samples_leaf=2,
+            random_state=42,
+        )
+        model.fit(X_train, y_train)
+
+        y_pred = model.predict(X_test)
+        r2 = float(r2_score(y_test, y_pred))
+        accuracy_pct = round(max(0.0, min(100.0, r2 * 100.0)), 2)
+        mae = round(float(mean_absolute_error(y_test, y_pred)), 4)
+        rmse = round(float(np.sqrt(mean_squared_error(y_test, y_pred))), 4)
+
+        raw_imp = {
+            col: round(float(imp), 4)
+            for col, imp in zip(AQ_FEATURE_COLUMNS, model.feature_importances_)
+        }
+        feature_importances = dict(sorted(raw_imp.items(), key=lambda x: x[1], reverse=True))
+
+        metadata: Dict[str, Any] = {
+            "status": "active",
+            "model_key": "air_quality",
+            "name": "Air Quality PM2.5 Regressor",
+            "model_type": "Gradient Boosting Regressor",
+            "algorithm": "GradientBoostingRegressor",
+            "artifact": AQ_MODEL_PATH.name,
+            "target": "pm2_5 (µg/m³)",
+            "last_trained_at": datetime.now(timezone.utc).isoformat(),
+            "total_records": int(len(df)),
+            "train_samples": int(len(X_train)),
+            "test_samples": int(len(X_test)),
+            "r2_score": round(r2, 4),
+            "accuracy_pct": accuracy_pct,
+            "mae": mae,
+            "rmse": rmse,
+            "feature_importances": feature_importances,
+        }
+
+        tmp_model = ARTIFACTS_DIR / f".{AQ_MODEL_PATH.name}.tmp"
+        joblib.dump(model, tmp_model, compress=3)
+        os.replace(tmp_model, AQ_MODEL_PATH)
+
+        tmp_meta = ARTIFACTS_DIR / f".{AQ_METADATA_PATH.name}.tmp"
+        with open(tmp_meta, "w", encoding="utf-8") as f:
+            json.dump(metadata, f, indent=2)
+        os.replace(tmp_meta, AQ_METADATA_PATH)
+        return metadata
