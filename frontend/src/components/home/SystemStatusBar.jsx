@@ -1,15 +1,15 @@
 import { useState, useEffect } from 'react'
-import { fetchMlStatus } from '../../api/commuteApi'
+import { fetchHealthStatus, fetchMlStatus } from '../../api/commuteApi'
 
 export default function SystemStatusBar() {
   const [timeStr, setTimeStr] = useState('')
   const [mlStatus, setMlStatus] = useState(null)
+  const [health, setHealth] = useState(null)
 
   useEffect(() => {
     const updateTime = () => {
-      const now = new Date()
       setTimeStr(
-        now.toLocaleTimeString('id-ID', {
+        new Date().toLocaleTimeString('id-ID', {
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit'
@@ -23,27 +23,38 @@ export default function SystemStatusBar() {
 
   useEffect(() => {
     let isMounted = true
-    fetchMlStatus()
-      .then((data) => {
-        if (isMounted) setMlStatus(data)
-      })
-      .catch(() => {})
+    Promise.allSettled([fetchHealthStatus(), fetchMlStatus()]).then(([healthRes, mlRes]) => {
+      if (!isMounted) return
+      if (healthRes.status === 'fulfilled') setHealth(healthRes.value)
+      if (mlRes.status === 'fulfilled') setMlStatus(mlRes.value)
+    })
     return () => {
       isMounted = false
     }
   }, [])
 
+  const isHealthy = health?.status === 'healthy'
   const accValue = mlStatus?.accuracy_pct ?? mlStatus?.accuracy_percentage
   const mlBadgeText =
     mlStatus && accValue !== undefined
       ? `ML Engine: Active • Acc: ${Number(accValue).toFixed(1)}%`
       : 'ML Engine: Standby'
 
+  const healthLabel = health
+    ? isHealthy
+      ? `API HEALTHY • 3/3 MODELS • UP ${Math.floor(health.uptime_seconds || 0)}s`
+      : 'API DEGRADED • CHECK MODELS'
+    : 'SYSTEM READY • SMART COMMUTE OS'
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 font-mono tracking-wider border-b border-slate-800/60 pb-3">
       <div className="flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-        <span className="text-slate-300">SYSTEM READY &bull; SMART COMMUTE OS</span>
+        <span
+          className={`w-2 h-2 rounded-full animate-pulse ${
+            health && !isHealthy ? 'bg-amber-400' : 'bg-emerald-400'
+          }`}
+        />
+        <span className="text-slate-300">{healthLabel}</span>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <span
