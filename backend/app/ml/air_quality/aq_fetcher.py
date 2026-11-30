@@ -7,16 +7,16 @@ import httpx
 import numpy as np
 import pandas as pd
 
+from app.core.logging_config import get_logger
 from app.ml.congestion.bpr_simulator import compute_realistic_congestion_multiplier, is_rush_hour_flag
 from app.ml.congestion.weather_fetcher import fetch_open_meteo_historical_weather
 
+logger = get_logger(__name__)
 OPEN_METEO_AQ_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 JAKARTA_LAT, JAKARTA_LNG = -6.2088, 106.8456
 JABODETABEK_CORRIDORS = [
-    ("Jakarta Pusat", -6.1862, 106.8340),
-    ("Jakarta Selatan", -6.2615, 106.8106),
-    ("Jakarta Barat", -6.1674, 106.7637),
-    ("Jakarta Timur", -6.2250, 106.9004),
+    ("Jakarta Pusat", -6.1862, 106.8340), ("Jakarta Selatan", -6.2615, 106.8106),
+    ("Jakarta Barat", -6.1674, 106.7637), ("Jakarta Timur", -6.2250, 106.9004),
     ("Jakarta Utara", -6.1384, 106.8640),
 ]
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -53,7 +53,7 @@ def fetch_open_meteo_air_quality(
                     if p25 is not None and p10 is not None:
                         by_idx[i] = {"pm2_5": float(p25), "pm10": float(p10), "carbon_monoxide": float(co or 420.0), "nitrogen_dioxide": float(no2 or 24.0)}
     except Exception as exc:
-        print(f"[AQ Fetcher] Open-Meteo AQ fallback activated: {exc}")
+        logger.warning("Open-Meteo AQ fallback activated: %s", exc)
     return by_idx
 
 

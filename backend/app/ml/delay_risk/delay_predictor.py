@@ -5,19 +5,14 @@ from typing import Any, Dict, Optional
 import joblib
 import pandas as pd
 
+from app.core.logging_config import get_logger
 from app.ml.congestion.bpr_simulator import encode_route_type
 from app.ml.delay_risk.delay_dataset import (
-    DELAY_DATASET_PATH,
-    DELAY_FEATURE_COLUMNS,
-    DELAY_LOCK,
-    compute_latent_delay_prob,
-    encode_driver_skill,
+    DELAY_DATASET_PATH, DELAY_FEATURE_COLUMNS, DELAY_LOCK, compute_latent_delay_prob, encode_driver_skill,
 )
-from app.ml.delay_risk.delay_trainer import (
-    DELAY_METADATA_PATH,
-    DELAY_MODEL_PATH,
-    train_delay_model,
-)
+from app.ml.delay_risk.delay_trainer import DELAY_METADATA_PATH, DELAY_MODEL_PATH, train_delay_model
+
+logger = get_logger(__name__)
 
 _DELAY_MODEL_LOCK = threading.Lock()
 _delay_model: Any = None
@@ -91,7 +86,7 @@ def predict_delay_probability(
         }], columns=DELAY_FEATURE_COLUMNS)
         proba = float(model.predict_proba(features_df)[0][1])
     except Exception as exc:
-        print(f"[DelayPredictor] Fallback delay probability used: {exc}")
+        logger.warning("Fallback delay probability used: %s", exc)
         proba = compute_latent_delay_prob(buf, dist, precip, rt, mult, rush, skill_code)
 
     if hmm_risk is not None:

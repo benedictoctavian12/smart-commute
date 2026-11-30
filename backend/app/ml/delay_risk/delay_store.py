@@ -4,18 +4,15 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+from app.core.logging_config import get_logger
 from app.ml.congestion.bpr_simulator import encode_route_type
 from app.ml.congestion.dataset_store import ensure_dataset_ready
 from app.ml.delay_risk.delay_dataset import (
-    DELAY_DATASET_PATH,
-    DELAY_FEATURE_COLUMNS,
-    DELAY_LOCK,
-    DELAY_TARGET_COLUMN,
-    compute_latent_delay_prob,
-    encode_driver_skill,
-    ensure_delay_dataset,
+    DELAY_DATASET_PATH, DELAY_FEATURE_COLUMNS, DELAY_LOCK, DELAY_TARGET_COLUMN,
+    compute_latent_delay_prob, encode_driver_skill, ensure_delay_dataset,
 )
 
+logger = get_logger(__name__)
 MAX_DELAY_ROWS = 50000
 DELAY_COLUMNS = [*DELAY_FEATURE_COLUMNS, DELAY_TARGET_COLUMN]
 
@@ -97,4 +94,4 @@ def log_delay_observation(
             with open(DELAY_DATASET_PATH, mode="a", newline="", encoding="utf-8") as f:
                 csv.DictWriter(f, fieldnames=DELAY_COLUMNS).writerow(row)
     except Exception as exc:
-        print(f"[DelayStore] Failed logging delay observation: {exc}")
+        logger.warning("Failed logging delay observation: %s", exc)

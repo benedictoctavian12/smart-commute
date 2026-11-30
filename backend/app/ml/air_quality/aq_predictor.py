@@ -6,13 +6,12 @@ from typing import Any, Dict, Optional
 import joblib
 import pandas as pd
 
+from app.core.logging_config import get_logger
 from app.ml.air_quality.aq_fetcher import AQ_DATASET_PATH, AQ_FEATURE_COLUMNS, AQ_LOCK
-from app.ml.air_quality.aq_trainer import (
-    AQ_METADATA_PATH,
-    AQ_MODEL_PATH,
-    train_air_quality_model,
-)
+from app.ml.air_quality.aq_trainer import AQ_METADATA_PATH, AQ_MODEL_PATH, train_air_quality_model
 from app.ml.congestion.bpr_simulator import is_rush_hour_flag
+
+logger = get_logger(__name__)
 
 _AQ_MODEL_LOCK = threading.Lock()
 _aq_model: Any = None
@@ -94,6 +93,6 @@ def predict_ambient_pm25(
         }], columns=AQ_FEATURE_COLUMNS)
         return round(max(8.0, min(200.0, float(model.predict(features_df)[0]))), 1)
     except Exception as exc:
-        print(f"[AQ Predictor] Fallback PM2.5 used: {exc}")
+        logger.warning("Fallback PM2.5 used: %s", exc)
         fallback = 0.62 * est_pm10 + 0.015 * est_co + 0.22 * est_no2 + 8.5 * (mult - 1.0) - 1.15 * precip
         return round(max(10.0, min(180.0, fallback)), 1)

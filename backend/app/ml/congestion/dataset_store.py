@@ -7,15 +7,16 @@ import numpy as np
 import pandas as pd
 
 from app.core.config import settings
+from app.core.logging_config import get_logger
 from app.ml.congestion.bpr_simulator import (
     DATASET_COLUMNS, TARGET_COLUMN, build_record_from_weather,
     compute_realistic_congestion_multiplier, encode_route_type, is_rush_hour_flag,
 )
 from app.ml.congestion.weather_fetcher import fetch_open_meteo_historical_weather
 
+logger = get_logger(__name__)
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-DATASET_PATH = DATA_DIR / "traffic_dataset.csv"
-DATASET_LOCK = threading.Lock()
+DATASET_PATH, DATASET_LOCK = DATA_DIR / "traffic_dataset.csv", threading.Lock()
 MIN_BOOTSTRAP_ROWS, MAX_DATASET_ROWS = 7500, 50000
 
 
@@ -43,7 +44,7 @@ def ensure_dataset_ready() -> pd.DataFrame:
             if len(df) >= MIN_BOOTSTRAP_ROWS and set(DATASET_COLUMNS).issubset(df.columns):
                 return df
         except Exception as exc:
-            print(f"[DatasetStore] Failed reading dataset, regenerating: {exc}")
+            logger.warning("Failed reading dataset, regenerating: %s", exc)
     return generate_bootstrap_dataset(min_rows=8000)
 
 
@@ -82,7 +83,7 @@ def log_route_observation(
                     writer.writeheader()
                 writer.writerow(row)
     except Exception as exc:
-        print(f"[DatasetStore] Failed logging route observation: {exc}")
+        logger.warning("Failed logging route observation: %s", exc)
 
 
 def get_dataset_counts(df: Optional[pd.DataFrame] = None) -> Dict[str, int]:

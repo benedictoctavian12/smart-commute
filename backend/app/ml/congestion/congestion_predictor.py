@@ -5,18 +5,14 @@ from typing import Any, Dict, Optional
 import joblib
 import pandas as pd
 
+from app.core.logging_config import get_logger
 from app.ml.congestion.bpr_simulator import (
-    FEATURE_COLUMNS,
-    compute_realistic_congestion_multiplier,
-    encode_route_type,
-    is_rush_hour_flag,
+    FEATURE_COLUMNS, compute_realistic_congestion_multiplier, encode_route_type, is_rush_hour_flag,
 )
-from app.ml.congestion.congestion_trainer import (
-    METADATA_PATH,
-    MODEL_PATH,
-    train_congestion_model,
-)
+from app.ml.congestion.congestion_trainer import METADATA_PATH, MODEL_PATH, train_congestion_model
 from app.ml.congestion.dataset_store import get_dataset_counts
+
+logger = get_logger(__name__)
 
 _MODEL_LOCK = threading.Lock()
 _model: Any = None
@@ -92,5 +88,5 @@ def predict_congestion_multiplier(
         pred = float(model.predict(features_df)[0])
         return round(max(1.0, min(3.0, pred)), 4)
     except Exception as exc:
-        print(f"[CongestionPredictor] Fallback BPR used: {exc}")
+        logger.warning("Fallback BPR used: %s", exc)
         return compute_realistic_congestion_multiplier(hour, dow, wknd, rush, dist, ff_sec, rt, temp, precip, wind)

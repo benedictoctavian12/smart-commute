@@ -3,8 +3,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List
 
 import httpx
-
 from app.core.config import settings
+from app.core.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 
 def _generate_fallback_weather_history(past_days: int = 90) -> List[Dict[str, Any]]:
@@ -92,6 +94,5 @@ def fetch_open_meteo_historical_weather(
                 if len(parsed) >= 24:
                     return parsed
     except Exception as exc:
-        print(f"[Congestion WeatherFetcher] Open-Meteo fallback activated: {exc}")
-
+        logger.warning("Open-Meteo fallback activated: %s", exc)
     return _generate_fallback_weather_history(past_days=past_days)

@@ -7,19 +7,15 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+from app.core.logging_config import get_logger
 from app.ml.air_quality.aq_fetcher import (
-    AQ_COLUMNS,
-    AQ_DATASET_PATH,
-    AQ_LOCK,
-    AQ_TARGET_COLUMN,
-    JABODETABEK_CORRIDORS,
-    build_aq_row,
-    ensure_aq_dataset,
-    fetch_open_meteo_air_quality,
+    AQ_COLUMNS, AQ_DATASET_PATH, AQ_LOCK, AQ_TARGET_COLUMN,
+    JABODETABEK_CORRIDORS, build_aq_row, ensure_aq_dataset, fetch_open_meteo_air_quality,
 )
 from app.ml.congestion.bpr_simulator import is_rush_hour_flag
 from app.ml.congestion.weather_fetcher import fetch_open_meteo_historical_weather
 
+logger = get_logger(__name__)
 MAX_AQ_ROWS = 50000
 
 
@@ -97,4 +93,4 @@ def log_aq_observation(
             with open(AQ_DATASET_PATH, mode="a", newline="", encoding="utf-8") as f:
                 csv.DictWriter(f, fieldnames=AQ_COLUMNS).writerow(row)
     except Exception as exc:
-        print(f"[AQStore] Failed logging AQ observation: {exc}")
+        logger.warning("Failed logging AQ observation: %s", exc)
