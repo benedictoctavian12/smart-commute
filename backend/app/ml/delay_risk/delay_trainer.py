@@ -1,0 +1,93 @@
+import json
+import os
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict
+
+import joblib
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, precision_score, recall_score, roc_auc_score
+from sklearn.model_selection import train_test_split
+
+from app.ml.delay_risk.delay_dataset import (
+    DELAY_FEATURE_COLUMNS,
+    DELAY_TARGET_COLUMN,
+    ensure_delay_dataset,
+)
+
+ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "artifacts"
+DELAY_MODEL_PATH = ARTIFACTS_DIR / "delay_classifier.joblib"
+DELAY_METADATA_PATH = ARTIFACTS_DIR / "delay_metadata.json"
+DELAY_TRAINING_LOCK = threading.Lock()
+
+
+def train_delay_model(refresh_data: bool = False) -> Dict[str, Any]:
+    """
+    Train RandomForestClassifier (80/20 split) with calibrated predict_proba,
+    save delay_classifier.joblib, and expose Accuracy, Precision, Recall, ROC-AUC.
+    """
+    with DELAY_TRAINING_LOCK:
+        ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+        df = ensure_delay_dataset(refresh=refresh_data)
+        X = df[DELAY_FEATURE_COLUMNS].copy()
+        y = df[DELAY_TARGET_COLUMN].astype(int)
+
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, test_size=0.20, random_state=42, stratify=y
+        )
+
+        model = RandomForestClassifier(
+            n_estimators=120,
+            max_depth=12,
+            min_samples_split=6,
+            min_samples_leaf=4,
+            random_state=42,
+            n_jobs=-1,
+        )
+        model.fit(X_train, y_train)
+
+        y_pred = model.predict(X_test)
+        y_prob = model.predict_proba(X_test)[:, 1]
+
+        acc = float(accuracy_score(y_test, y_pred))
+        acc_pct = round(acc * 100.0, 2)
+        prec = round(float(precision_score(y_test, y_pred, zero_division=0)), 4)
+        rec = round(float(recall_score(y_test, y_pred, zero_division=0)), 4)
+        roc_auc = round(float(roc_auc_score(y_test, y_prob)), 4)
+
+        raw_imp = {
+            col: round(float(imp), 4)
+            for col, imp in zip(DELAY_FEATURE_COLUMNS, model.feature_importances_)
+        }
+        feature_importances = dict(sorted(raw_imp.items(), key=lambda x: x[1], reverse=True))
+
+        metadata: Dict[str, Any] = {
+            "status": "active",
+            "model_key": "delay_risk",
+            "name": "Delay Risk Classifier",
+            "model_type": "Random Forest Classifier",
+            "algorithm": "RandomForestClassifier",
+            "artifact": DELAY_MODEL_PATH.name,
+            "target": "is_late (predict_proba)",
+            "last_trained_at": datetime.now(timezone.utc).isoformat(),
+            "total_records": int(len(df)),
+            "train_samples": int(len(X_train)),
+            "test_samples": int(len(X_test)),
+            "accuracy": round(acc, 4),
+            "accuracy_pct": acc_pct,
+            "precision": prec,
+            "recall": rec,
+            "roc_auc": roc_auc,
+            "feature_importances": feature_importances,
+        }
+
+        tmp_model = ARTIFACTS_DIR / f".{DELAY_MODEL_PATH.name}.tmp"
+        joblib.dump(model, tmp_model, compress=3)
+        os.replace(tmp_model, DELAY_MODEL_PATH)
+
+        tmp_meta = ARTIFACTS_DIR / f".{DELAY_METADATA_PATH.name}.tmp"
+        with open(tmp_meta, "w", encoding="utf-8") as f:
+            json.dump(metadata, f, indent=2)
+        os.replace(tmp_meta, DELAY_METADATA_PATH)
+        return metadata
