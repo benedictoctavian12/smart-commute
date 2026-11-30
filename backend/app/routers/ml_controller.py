@@ -5,6 +5,7 @@ from app.ml.air_quality.aq_trainer import train_air_quality_model
 from app.ml.congestion.congestion_trainer import train_congestion_model
 from app.ml.delay_risk.delay_trainer import train_delay_model
 from app.ml.predictor import get_model_status, reload_model
+from app.ml.train_model import compose_multi_model_metadata
 
 router = APIRouter(prefix="/api/ml", tags=["Machine Learning Engine"])
 
@@ -22,11 +23,12 @@ async def ml_status():
 async def retrain_model():
     """Refresh datasets and retrain all 3 ML models (Congestion, Air Quality, Delay Risk) in parallel."""
     try:
-        await asyncio.gather(
+        cong_meta, aq_meta, delay_meta = await asyncio.gather(
             asyncio.to_thread(train_congestion_model, True),
             asyncio.to_thread(train_air_quality_model, True),
             asyncio.to_thread(train_delay_model, True),
         )
+        await asyncio.to_thread(compose_multi_model_metadata, cong_meta, aq_meta, delay_meta, True)
         return await asyncio.to_thread(reload_model)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))

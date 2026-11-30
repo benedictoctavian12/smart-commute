@@ -1,4 +1,5 @@
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict
 
@@ -25,6 +26,7 @@ def compose_multi_model_metadata(
     congestion_meta: Dict[str, Any],
     aq_meta: Dict[str, Any],
     delay_meta: Dict[str, Any],
+    persist: bool = False,
 ) -> Dict[str, Any]:
     """Combine evaluation metadata of all 3 hybrid AI models into a unified payload."""
     combined = dict(congestion_meta)
@@ -38,6 +40,16 @@ def compose_multi_model_metadata(
     combined["congestion_model"] = congestion_meta
     combined["air_quality_model"] = aq_meta
     combined["delay_risk_model"] = delay_meta
+
+    if persist:
+        try:
+            ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+            tmp_meta = ARTIFACTS_DIR / f".{METADATA_PATH.name}.combined.tmp"
+            with open(tmp_meta, "w", encoding="utf-8") as f:
+                json.dump(combined, f, indent=2)
+            os.replace(tmp_meta, METADATA_PATH)
+        except Exception as exc:
+            print(f"[TrainModel] Failed persisting combined metadata: {exc}")
     return combined
 
 
@@ -50,7 +62,7 @@ def train_all_models(refresh_weather: bool = False) -> Dict[str, Any]:
         cong_meta = f_cong.result()
         aq_meta = f_aq.result()
         delay_meta = f_delay.result()
-    return compose_multi_model_metadata(cong_meta, aq_meta, delay_meta)
+    return compose_multi_model_metadata(cong_meta, aq_meta, delay_meta, persist=True)
 
 
 def train_and_evaluate_model(refresh_weather: bool = False) -> Dict[str, Any]:
