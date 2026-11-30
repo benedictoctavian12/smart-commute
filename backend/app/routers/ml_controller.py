@@ -1,15 +1,17 @@
 import asyncio
 from fastapi import APIRouter, HTTPException
 
+from app.ml.air_quality.aq_trainer import train_air_quality_model
+from app.ml.congestion.congestion_trainer import train_congestion_model
+from app.ml.delay_risk.delay_trainer import train_delay_model
 from app.ml.predictor import get_model_status, reload_model
-from app.ml.train_model import train_and_evaluate_model
 
 router = APIRouter(prefix="/api/ml", tags=["Machine Learning Engine"])
 
 
 @router.get("/status")
 async def ml_status():
-    """Return current Random Forest model status, evaluation metrics, and dataset statistics."""
+    """Return status, evaluation metrics, and dataset statistics for all 3 hybrid AI models."""
     try:
         return await asyncio.to_thread(get_model_status)
     except Exception as exc:
@@ -18,10 +20,13 @@ async def ml_status():
 
 @router.post("/retrain")
 async def retrain_model():
-    """Refresh 24h weather & telemetry dataset, retrain Random Forest model, and reload into memory."""
+    """Refresh datasets and retrain all 3 ML models (Congestion, Air Quality, Delay Risk) in parallel."""
     try:
-        await asyncio.to_thread(train_and_evaluate_model, True)
-        metadata = await asyncio.to_thread(reload_model)
-        return metadata
+        await asyncio.gather(
+            asyncio.to_thread(train_congestion_model, True),
+            asyncio.to_thread(train_air_quality_model, True),
+            asyncio.to_thread(train_delay_model, True),
+        )
+        return await asyncio.to_thread(reload_model)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))

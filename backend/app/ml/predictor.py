@@ -1,133 +1,68 @@
-import json
-import threading
-from typing import Any, Dict, Optional
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Dict
 
-import joblib
-import pandas as pd
-
-from app.ml.data_pipeline import (
-    FEATURE_COLUMNS,
-    compute_realistic_congestion_multiplier,
-    encode_route_type,
-    get_dataset_counts,
-    is_rush_hour_flag,
+from app.ml.air_quality.aq_predictor import (
+    get_air_quality_status,
+    initialize_air_quality_model,
+    predict_ambient_pm25,
+    reload_air_quality_model,
 )
-from app.ml.train_model import METADATA_PATH, MODEL_PATH, train_and_evaluate_model
-
-_MODEL_LOCK = threading.Lock()
-_model: Any = None
-_metadata: Optional[Dict[str, Any]] = None
+from app.ml.congestion.congestion_predictor import (
+    get_congestion_status,
+    initialize_congestion_model,
+    predict_congestion_multiplier,
+    reload_congestion_model,
+)
+from app.ml.delay_risk.delay_predictor import (
+    get_delay_status,
+    initialize_delay_model,
+    predict_delay_probability,
+    reload_delay_model,
+)
+from app.ml.train_model import compose_multi_model_metadata
 
 
 def reload_model() -> Dict[str, Any]:
-    """Load or reload trained model and metadata from disk into memory."""
-    global _model, _metadata
-    with _MODEL_LOCK:
-        if not MODEL_PATH.exists() or not METADATA_PATH.exists():
-            meta = train_and_evaluate_model(refresh_weather=False)
-        else:
-            meta = None
-
-        _model = joblib.load(MODEL_PATH)
-        with open(METADATA_PATH, "r", encoding="utf-8") as f:
-            _metadata = json.load(f)
-
-        if meta is not None:
-            _metadata = meta
-        return dict(_metadata)
+    """Reload all three trained ML models from disk into memory in parallel."""
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        f_cong = executor.submit(reload_congestion_model)
+        f_aq = executor.submit(reload_air_quality_model)
+        f_delay = executor.submit(reload_delay_model)
+        return compose_multi_model_metadata(f_cong.result(), f_aq.result(), f_delay.result())
 
 
 def initialize_ml_engine() -> Dict[str, Any]:
-    """Ensure trained model artifacts exist and load them into memory."""
-    global _model, _metadata
-    if _model is not None and _metadata is not None:
-        return dict(_metadata)
-    return reload_model()
+    """Ensure all 3 model artifacts exist and are loaded into memory in parallel."""
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        f_cong = executor.submit(initialize_congestion_model)
+        f_aq = executor.submit(initialize_air_quality_model)
+        f_delay = executor.submit(initialize_delay_model)
+        return compose_multi_model_metadata(f_cong.result(), f_aq.result(), f_delay.result())
 
 
 def get_model_status() -> Dict[str, Any]:
-    """Return current ML evaluation metadata merged with live dataset counts."""
-    meta = initialize_ml_engine()
-    if METADATA_PATH.exists():
-        try:
-            with open(METADATA_PATH, "r", encoding="utf-8") as f:
-                meta = json.load(f)
-        except Exception:
-            pass
-
-    counts = get_dataset_counts()
-    if counts["total_records"] > 0:
-        meta["total_records"] = counts["total_records"]
-        meta["recent_24h_records"] = counts["recent_24h_records"]
-        meta["recent_7d_records"] = counts["recent_7d_records"]
-    return meta
+    """Return status and evaluation metrics for all 3 models in the Hybrid AI Pipeline."""
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        f_cong = executor.submit(get_congestion_status)
+        f_aq = executor.submit(get_air_quality_status)
+        f_delay = executor.submit(get_delay_status)
+        return compose_multi_model_metadata(f_cong.result(), f_aq.result(), f_delay.result())
 
 
-def predict_congestion_multiplier(
-    hour_of_day: int,
-    day_of_week: int,
-    distance_km: float,
-    free_flow_duration_sec: float,
-    route_type: Any = 0,
-    temperature_c: float = 28.0,
-    precipitation_mm: float = 0.0,
-    wind_speed_kmh: float = 12.0,
-    is_weekend: Optional[int] = None,
-    is_rush_hour: Optional[int] = None,
-) -> float:
-    """
-    Predict congestion multiplier using the in-memory RandomForestRegressor model,
-    with deterministic physical fallback if inference ever fails.
-    """
-    hour = int(max(0, min(23, hour_of_day)))
-    dow = int(max(0, min(6, day_of_week)))
-    weekend_flag = int(1 if dow >= 5 else 0) if is_weekend is None else int(bool(is_weekend))
-    rush_flag = is_rush_hour_flag(hour, weekend_flag) if is_rush_hour is None else int(bool(is_rush_hour))
-    rt = encode_route_type(route_type)
-    dist = max(0.2, float(distance_km))
-    ff_sec = max(60.0, float(free_flow_duration_sec))
-    temp = float(temperature_c)
-    precip = max(0.0, float(precipitation_mm))
-    wind = max(0.0, float(wind_speed_kmh))
-
-    try:
-        initialize_ml_engine()
-        with _MODEL_LOCK:
-            model = _model
-
-        if model is None:
-            raise RuntimeError("ML model is not loaded")
-
-        features_df = pd.DataFrame(
-            [
-                {
-                    "hour_of_day": hour,
-                    "day_of_week": dow,
-                    "is_weekend": weekend_flag,
-                    "is_rush_hour": rush_flag,
-                    "distance_km": dist,
-                    "free_flow_duration_sec": ff_sec,
-                    "route_type": rt,
-                    "temperature_c": temp,
-                    "precipitation_mm": precip,
-                    "wind_speed_kmh": wind,
-                }
-            ],
-            columns=FEATURE_COLUMNS,
-        )
-        pred = float(model.predict(features_df)[0])
-        return round(max(1.0, min(3.0, pred)), 4)
-    except Exception as exc:
-        print(f"[ML Predictor] Fallback prediction used due to: {exc}")
-        return compute_realistic_congestion_multiplier(
-            hour_of_day=hour,
-            day_of_week=dow,
-            is_weekend=weekend_flag,
-            is_rush_hour=rush_flag,
-            distance_km=dist,
-            free_flow_duration_sec=ff_sec,
-            route_type=rt,
-            temperature_c=temp,
-            precipitation_mm=precip,
-            wind_speed_kmh=wind,
-        )
+__all__ = [
+    "get_air_quality_status",
+    "get_congestion_status",
+    "get_delay_status",
+    "get_model_status",
+    "initialize_air_quality_model",
+    "initialize_congestion_model",
+    "initialize_delay_model",
+    "initialize_ml_engine",
+    "predict_ambient_pm25",
+    "predict_congestion_multiplier",
+    "predict_delay_probability",
+    "reload_air_quality_model",
+    "reload_congestion_model",
+    "reload_delay_model",
+    "reload_model",
+]

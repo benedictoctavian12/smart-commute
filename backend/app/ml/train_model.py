@@ -1,103 +1,63 @@
 import json
-import os
-import threading
-from datetime import datetime, timezone
-from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict
 
-import joblib
-import numpy as np
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import train_test_split
-
-from app.ml.data_pipeline import (
-    FEATURE_COLUMNS,
-    TARGET_COLUMN,
-    ensure_dataset_ready,
-    get_dataset_counts,
-    refresh_daily_weather_data,
+from app.ml.air_quality.aq_trainer import (
+    AQ_METADATA_PATH,
+    AQ_MODEL_PATH,
+    train_air_quality_model,
+)
+from app.ml.congestion.congestion_trainer import (
+    ARTIFACTS_DIR,
+    METADATA_PATH,
+    MODEL_PATH,
+    TRAINING_LOCK,
+    train_congestion_model,
+)
+from app.ml.delay_risk.delay_trainer import (
+    DELAY_METADATA_PATH,
+    DELAY_MODEL_PATH,
+    train_delay_model,
 )
 
-ARTIFACTS_DIR = Path(__file__).resolve().parent / "artifacts"
-MODEL_PATH = ARTIFACTS_DIR / "commute_model.joblib"
-METADATA_PATH = ARTIFACTS_DIR / "model_metadata.json"
-TRAINING_LOCK = threading.Lock()
+
+def compose_multi_model_metadata(
+    congestion_meta: Dict[str, Any],
+    aq_meta: Dict[str, Any],
+    delay_meta: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Combine evaluation metadata of all 3 hybrid AI models into a unified payload."""
+    combined = dict(congestion_meta)
+    combined["pipeline_architecture"] = "Multi-Model Hybrid AI Pipeline"
+    combined["active_models_count"] = 3
+    combined["models"] = {
+        "congestion": congestion_meta,
+        "air_quality": aq_meta,
+        "delay_risk": delay_meta,
+    }
+    combined["congestion_model"] = congestion_meta
+    combined["air_quality_model"] = aq_meta
+    combined["delay_risk_model"] = delay_meta
+    return combined
+
+
+def train_all_models(refresh_weather: bool = False) -> Dict[str, Any]:
+    """Train all 3 ML models (Congestion RF, Air Quality GBR, Delay Risk RFC) in parallel."""
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        f_cong = executor.submit(train_congestion_model, refresh_weather)
+        f_aq = executor.submit(train_air_quality_model, refresh_weather)
+        f_delay = executor.submit(train_delay_model, refresh_weather)
+        cong_meta = f_cong.result()
+        aq_meta = f_aq.result()
+        delay_meta = f_delay.result()
+    return compose_multi_model_metadata(cong_meta, aq_meta, delay_meta)
 
 
 def train_and_evaluate_model(refresh_weather: bool = False) -> Dict[str, Any]:
-    """
-    Train RandomForestRegressor on universal traffic + Open-Meteo weather features,
-    evaluate on 20% test split, and persist model artifact and evaluation metadata.
-    Protected by TRAINING_LOCK to prevent concurrent write collisions.
-    """
-    with TRAINING_LOCK:
-        ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
-
-        df = refresh_daily_weather_data() if refresh_weather else ensure_dataset_ready()
-        X = df[FEATURE_COLUMNS].copy()
-        y = df[TARGET_COLUMN].astype(float)
-
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=0.20, random_state=42
-        )
-
-        model = RandomForestRegressor(
-            n_estimators=120,
-            max_depth=14,
-            min_samples_split=4,
-            min_samples_leaf=2,
-            random_state=42,
-            n_jobs=-1,
-        )
-        model.fit(X_train, y_train)
-
-        y_pred = model.predict(X_test)
-        r2 = float(r2_score(y_test, y_pred))
-        accuracy_pct = round(max(0.0, min(100.0, r2 * 100.0)), 2)
-        mae = round(float(mean_absolute_error(y_test, y_pred)), 4)
-        rmse = round(float(np.sqrt(mean_squared_error(y_test, y_pred))), 4)
-
-        raw_importances = {
-            col: round(float(imp), 4)
-            for col, imp in zip(FEATURE_COLUMNS, model.feature_importances_)
-        }
-        feature_importances = dict(
-            sorted(raw_importances.items(), key=lambda item: item[1], reverse=True)
-        )
-
-        counts = get_dataset_counts(df)
-        metadata: Dict[str, Any] = {
-            "status": "active",
-            "model_type": "Random Forest Regressor",
-            "algorithm": "RandomForestRegressor",
-            "last_trained_at": datetime.now(timezone.utc).isoformat(),
-            "total_records": counts["total_records"],
-            "recent_24h_records": counts["recent_24h_records"],
-            "recent_7d_records": counts["recent_7d_records"],
-            "train_samples": int(len(X_train)),
-            "test_samples": int(len(X_test)),
-            "r2_score": round(r2, 4),
-            "accuracy_pct": accuracy_pct,
-            "accuracy_percentage": accuracy_pct,
-            "mae": mae,
-            "rmse": rmse,
-            "feature_importances": feature_importances,
-            "schedule_interval_hours": 24,
-        }
-
-        tmp_model_path = ARTIFACTS_DIR / f".{MODEL_PATH.name}.tmp"
-        joblib.dump(model, tmp_model_path, compress=3)
-        os.replace(tmp_model_path, MODEL_PATH)
-
-        tmp_meta_path = ARTIFACTS_DIR / f".{METADATA_PATH.name}.tmp"
-        with open(tmp_meta_path, "w", encoding="utf-8") as f:
-            json.dump(metadata, f, indent=2)
-        os.replace(tmp_meta_path, METADATA_PATH)
-
-        return metadata
+    """Backward-compatible entry point that trains and evaluates all 3 hybrid ML models."""
+    return train_all_models(refresh_weather=refresh_weather)
 
 
 if __name__ == "__main__":
-    result = train_and_evaluate_model(refresh_weather=False)
+    result = train_all_models(refresh_weather=False)
     print(json.dumps(result, indent=2))
