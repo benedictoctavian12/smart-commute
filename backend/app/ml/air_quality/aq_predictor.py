@@ -6,7 +6,7 @@ from typing import Any, Dict, Optional
 import joblib
 import pandas as pd
 
-from app.ml.air_quality.aq_fetcher import AQ_FEATURE_COLUMNS
+from app.ml.air_quality.aq_fetcher import AQ_DATASET_PATH, AQ_FEATURE_COLUMNS, AQ_LOCK
 from app.ml.air_quality.aq_trainer import (
     AQ_METADATA_PATH,
     AQ_MODEL_PATH,
@@ -40,12 +40,18 @@ def initialize_air_quality_model() -> Dict[str, Any]:
 
 
 def get_air_quality_status() -> Dict[str, Any]:
-    """Return air quality model evaluation metadata."""
+    """Return air quality model evaluation metadata merged with live CSV count."""
     meta = initialize_air_quality_model()
     if AQ_METADATA_PATH.exists():
         try:
             with open(AQ_METADATA_PATH, "r", encoding="utf-8") as f:
                 meta = json.load(f)
+        except Exception:
+            pass
+    if AQ_DATASET_PATH.exists():
+        try:
+            with AQ_LOCK:
+                meta["total_records"] = int(len(pd.read_csv(AQ_DATASET_PATH)))
         except Exception:
             pass
     return meta
@@ -64,11 +70,10 @@ def predict_ambient_pm25(
     nitrogen_dioxide: Optional[float] = None,
 ) -> float:
     """Predict ambient PM2.5 (µg/m³) using trained GradientBoostingRegressor."""
-    hour = int(max(0, min(23, hour_of_day)))
-    wknd = int(bool(is_weekend))
+    hour, wknd = int(max(0, min(23, hour_of_day))), int(bool(is_weekend))
     rush = is_rush_hour_flag(hour, wknd) if is_rush_hour is None else int(bool(is_rush_hour))
-    mult = max(1.0, float(congestion_multiplier))
-    temp, precip, wind = float(temperature_c), max(0.0, float(precipitation_mm)), max(0.0, float(wind_speed_kmh))
+    mult, temp = max(1.0, float(congestion_multiplier)), float(temperature_c)
+    precip, wind = max(0.0, float(precipitation_mm)), max(0.0, float(wind_speed_kmh))
     diurnal = 6.0 * math.sin((hour - 5) * math.pi / 12.0)
 
     est_pm10 = float(pm10) if pm10 is not None else max(14.0, 38.0 + 36.0 * (mult - 1.0) + (11.0 if rush else 0.0) - 2.2 * precip - 0.65 * wind + diurnal)
@@ -87,8 +92,7 @@ def predict_ambient_pm25(
             "congestion_multiplier": mult, "pm10": est_pm10,
             "carbon_monoxide": est_co, "nitrogen_dioxide": est_no2,
         }], columns=AQ_FEATURE_COLUMNS)
-        pred = float(model.predict(features_df)[0])
-        return round(max(8.0, min(200.0, pred)), 1)
+        return round(max(8.0, min(200.0, float(model.predict(features_df)[0]))), 1)
     except Exception as exc:
         print(f"[AQ Predictor] Fallback PM2.5 used: {exc}")
         fallback = 0.62 * est_pm10 + 0.015 * est_co + 0.22 * est_no2 + 8.5 * (mult - 1.0) - 1.15 * precip
