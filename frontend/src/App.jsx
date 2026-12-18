@@ -10,18 +10,27 @@ import { useCommuteSimulator } from './hooks/UseCommuteSimulator'
 
 const SECTION_IDS = ['beranda', 'simulasi', 'metodologi']
 
-function SectionDivider({ tag, glowClass = 'from-sky-500/45 via-emerald-500/45 to-teal-500/45' }) {
+function SectionDivider({
+  tag,
+  glowClass = 'from-sky-400/60 via-emerald-400/60 to-teal-400/60',
+  bridgeClass = 'from-[#020617] via-[#04141d] to-[#020617]',
+  dotColor = 'bg-sky-400',
+}) {
   return (
-    <div aria-hidden="true" className="relative py-4 overflow-hidden select-none bg-slate-950/60">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 flex items-center gap-4">
-        <div className={`flex-1 h-px bg-gradient-to-r ${glowClass} opacity-75`} />
-        <div className="flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-950/95 border border-slate-800/90 shadow-lg shadow-sky-500/10">
-          <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
+    <div
+      aria-hidden="true"
+      className={`relative py-6 overflow-hidden select-none bg-gradient-to-b ${bridgeClass}`}
+    >
+      <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 mx-auto w-[420px] h-16 bg-sky-500/10 blur-3xl rounded-full" />
+      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 flex items-center gap-4">
+        <div className={`flex-1 h-px bg-gradient-to-r ${glowClass} opacity-80`} />
+        <div className="flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-950/95 border border-slate-700/80 shadow-lg shadow-sky-500/10">
+          <span className={`w-1.5 h-1.5 rounded-full ${dotColor} animate-pulse`} />
           <span className="text-[10px] font-mono tracking-widest uppercase text-slate-300">
             {tag}
           </span>
         </div>
-        <div className={`flex-1 h-px bg-gradient-to-l ${glowClass} opacity-75`} />
+        <div className={`flex-1 h-px bg-gradient-to-l ${glowClass} opacity-80`} />
       </div>
     </div>
   )
@@ -104,15 +113,15 @@ export default function App() {
       <div className="min-h-screen w-full bg-slate-950 text-slate-100 flex flex-col font-sans antialiased selection:bg-sky-500/30">
         <GlassyLoader
           isVisible={isLoading}
-          message="Menyiapkan Kanvas 3D Smart Commute..."
+          message="Menyiapkan Kanvas SmartCommute..."
         />
 
-        <Navbar activeSection={activeSection} onNavigate={scrollToSection} />
+        <Navbar onNavigate={scrollToSection} />
         <SideNavRail activeSection={activeSection} onNavigate={scrollToSection} />
 
         <main className="flex-1 w-full">
           {/* SECTION 01: BERANDA (Urban Night Theme) */}
-          <section id="beranda" className="snap-section theme-beranda scroll-mt-24 md:scroll-mt-16 relative">
+          <section id="beranda" className="snap-section theme-beranda scroll-mt-16 relative">
             <Home
               onStart={() => scrollToSection('simulasi')}
               onNavigateMethodology={() => scrollToSection('metodologi')}
@@ -121,27 +130,52 @@ export default function App() {
 
           <SectionDivider
             tag="01 → 02 • Command Center Simulasi & Trade-Off"
-            glowClass="from-sky-500/50 via-emerald-400/50 to-teal-400/50"
+            glowClass="from-sky-400/60 via-emerald-400/60 to-teal-400/60"
+            bridgeClass="from-[#020617] via-[#04171d] to-[#020617]"
+            dotColor="bg-emerald-400"
           />
 
           {/* SECTION 02: SIMULASI RUTE & TRADE-OFF (Command Center Theme) */}
-          <section id="simulasi" className="snap-section theme-simulasi scroll-mt-24 md:scroll-mt-16 relative py-10 sm:py-14">
-            <Simulator {...simulator} />
+          <section id="simulasi" className="snap-section theme-simulasi scroll-mt-16 relative py-10 sm:py-14 overflow-x-clip">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-10 right-0 w-[440px] h-[280px] bg-teal-500/10 blur-[130px] rounded-full"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-10 -left-16 w-[420px] h-[260px] bg-sky-500/10 blur-[130px] rounded-full"
+            />
+            <div className="relative z-10">
+              <Simulator {...simulator} />
+            </div>
           </section>
 
           <SectionDivider
             tag="02 → 03 • AI Lab Metodologi & Evaluasi"
-            glowClass="from-emerald-400/50 via-indigo-400/50 to-violet-400/50"
+            glowClass="from-teal-400/60 via-indigo-400/65 to-violet-400/65"
+            bridgeClass="from-[#04091a] via-[#0c0a26] to-[#04091a]"
+            dotColor="bg-indigo-400"
           />
 
           {/* SECTION 03: METODOLOGI AI (AI Lab Theme) */}
-          <section id="metodologi" className="snap-section theme-metodologi scroll-mt-24 md:scroll-mt-16 relative py-10 sm:py-14">
-            <Methodology />
+          <section id="metodologi" className="snap-section theme-metodologi scroll-mt-16 relative py-10 sm:py-14 overflow-x-clip">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-20 left-1/2 -translate-x-1/2 w-[560px] h-[300px] bg-indigo-500/12 blur-[140px] rounded-full"
+            />
+            <div className="relative z-10">
+              <Methodology />
+            </div>
           </section>
         </main>
 
-        <footer className="w-full border-t border-slate-900 bg-slate-950 py-6 text-center text-xs text-slate-500">
-          Smart Commute Real-Time Engine &copy; 2026 &bull; Decision Support System Mobilitas Global
+        <footer className="w-full border-t border-slate-800/80 bg-slate-950/95 py-6 px-4 text-center">
+          <p className="text-xs font-mono text-slate-300 tracking-wide">
+            SmartCommute DSS &bull; OSRM &bull; Open-Meteo &bull; Random Forest &amp; Gradient Boosting
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">
+            AI Multimodal Decision Support System &copy; 2026
+          </p>
         </footer>
       </div>
     </LiteModeProvider>

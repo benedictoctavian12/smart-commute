@@ -63,7 +63,7 @@ export default function Home({ onStart, onNavigateMethodology }) {
   const [paused3D, setPaused3D] = useState(false)
 
   return (
-    <div className="relative min-h-[calc(100vh-4.5rem)] w-full overflow-hidden select-none">
+    <div className="relative min-h-[calc(100vh-4.5rem)] w-full overflow-x-clip select-none">
       {/* Default: Zero-VRAM 2D/SVG Skyline; Optional: Lightweight 3D WebGL only when Lite Mode is off */}
       {liteMode ? (
         <UrbanNightSvgBackdrop />

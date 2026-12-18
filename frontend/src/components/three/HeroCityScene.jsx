@@ -345,7 +345,11 @@ export default function HeroCityScene({ paused = false, className = '' }) {
   }, [shouldMountCanvas])
 
   return (
-    <div ref={containerRef} className={`absolute inset-0 overflow-hidden ${className}`}>
+    <div
+      ref={containerRef}
+      className={`absolute inset-0 overflow-hidden pointer-events-none touch-pan-y ${className}`}
+      style={{ pointerEvents: 'none', touchAction: 'pan-y' }}
+    >
       {!shouldMountCanvas ? (
         <StaticCssCityFallback />
       ) : (
@@ -362,7 +366,16 @@ export default function HeroCityScene({ paused = false, className = '' }) {
               stencil: false,
               depth: true,
             }}
-            style={{ pointerEvents: 'none' }}
+            className="pointer-events-none touch-pan-y"
+            style={{ pointerEvents: 'none', touchAction: 'pan-y' }}
+            onCreated={({ gl }) => {
+              gl.domElement.style.pointerEvents = 'none'
+              gl.domElement.style.touchAction = 'pan-y'
+              if (gl.domElement.parentElement) {
+                gl.domElement.parentElement.style.pointerEvents = 'none'
+                gl.domElement.parentElement.style.touchAction = 'pan-y'
+              }
+            }}
           >
             <SceneDisposer />
             <color attach="background" args={['#020617']} />

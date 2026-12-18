@@ -31,6 +31,10 @@ export default function LiteModeProvider({ children }) {
       } catch {
         // Ignore storage errors
       }
+      if (typeof document !== 'undefined') {
+        document.body.style.overflow = ''
+        document.documentElement.style.overflow = ''
+      }
       return resolved
     })
   }, [])
