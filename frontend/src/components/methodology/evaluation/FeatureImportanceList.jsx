@@ -1,5 +1,3 @@
-import React from 'react'
-
 const FEATURE_LABELS = {
   precipitation_mm: 'Precipitation (mm)',
   is_rush_hour: 'Rush Hour Indicator',
@@ -17,22 +15,6 @@ const FEATURE_LABELS = {
   nitrogen_dioxide: 'Nitrogen Dioxide (NO₂)',
   buffer_minutes: 'Departure Time Buffer (min)',
   driver_skill_code: 'Driver Skill Persona',
-}
-
-export function formatTimestamp(isoStr) {
-  if (!isoStr) return 'N/A'
-  try {
-    return new Date(isoStr).toLocaleString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    })
-  } catch {
-    return isoStr
-  }
 }
 
 export default function FeatureImportanceList({ importances, barGradient = 'from-sky-500 to-emerald-400' }) {
@@ -55,16 +37,22 @@ export default function FeatureImportanceList({ importances, barGradient = 'from
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {entries.map(([key, weight]) => {
           const pct = Math.max(0, Math.min(100, Number(weight) * 100))
+          const barWidth = Math.max(4, pct)
           return (
-            <div key={key} className="space-y-1">
+            <div
+              key={key}
+              className="group p-2.5 rounded-xl bg-slate-900/60 hover:bg-slate-900 border border-slate-800/70 hover:border-sky-500/35 transition-all duration-200 hover:-translate-y-0.5 space-y-1.5"
+            >
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-300 font-medium">{FEATURE_LABELS[key] || key}</span>
-                <span className="font-mono text-sky-400 font-semibold">{pct.toFixed(1)}%</span>
+                <span className="text-slate-200 font-medium">{FEATURE_LABELS[key] || key}</span>
+                <span className="font-mono text-sky-300 font-bold px-1.5 py-0.5 rounded bg-sky-500/10 border border-sky-500/20">
+                  {pct.toFixed(1)}%
+                </span>
               </div>
-              <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden border border-slate-800/80">
+              <div className="relative w-full h-2.5 rounded-full bg-slate-950 overflow-hidden border border-slate-800/90 shadow-inner">
                 <div
-                  className={`h-full rounded-full bg-gradient-to-r ${barGradient} transition-all duration-500`}
-                  style={{ width: `${Math.max(3, pct)}%` }}
+                  className={`h-full rounded-full bg-gradient-to-r ${barGradient} transition-all duration-500 shadow-[0_0_12px_rgba(56,189,248,0.45)]`}
+                  style={{ width: `${barWidth}%` }}
                 />
               </div>
             </div>

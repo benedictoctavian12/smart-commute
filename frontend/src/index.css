@@ -31,3 +31,88 @@ body {
 .leaflet-popup-tip {
   background-color: #0f172a !important;
 }
+
+/* =========================================================
+   3D Spatial Utilities & Hardware-Accelerated Animations
+   ========================================================= */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+.depth-z-12 {
+  transform: translateZ(12px);
+}
+
+.depth-z-20 {
+  transform: translateZ(20px);
+}
+
+.depth-z-32 {
+  transform: translateZ(32px);
+}
+
+.depth-z-44 {
+  transform: translateZ(44px);
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.12);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.12);
+    opacity: 0;
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.5s ease-in-out infinite;
+}
+
+.animate-pulse-ring {
+  animation: pulseRing 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-pulse-ring {
+    animation: none !important;
+  }
+  .depth-z-12,
+  .depth-z-20,
+  .depth-z-32,
+  .depth-z-44 {
+    transform: none !important;
+  }
+}

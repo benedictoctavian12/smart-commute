@@ -1,10 +1,34 @@
-import React from 'react'
+import React, { Suspense, useMemo, useState } from 'react'
+import { Bike, Car, Crown, RotateCw, TrainFront, Wind } from 'lucide-react'
+import TiltCard3D from '../three/TiltCard3D'
+import {
+  MODE_META,
+  MODE_ORDER,
+  computeDssPenalty,
+  parsePm25,
+} from '../three/tradeOffUtils'
+
+const TradeOffStage3D = React.lazy(() => import('../three/TradeOffStage3D'))
+
+function ModeBadgeIcon({ modeKey, className = 'w-6 h-6' }) {
+  if (modeKey === 'krl') return <TrainFront className={className} />
+  if (modeKey === 'motorcycle') return <Bike className={className} />
+  return <Car className={className} />
+}
 
 export default function ResultsGrid({ results }) {
-  // 1. Validasi array langsung dari prop 'results'
-  if (!results || !Array.isArray(results) || results.length === 0) return null
+  const [focusedMode, setFocusedMode] = useState(null)
+  const [flippedMap, setFlippedMap] = useState({})
 
-  // Helper format durasi cerdas bawaanmu
+  const orderedResults = useMemo(() => {
+    if (!results || !Array.isArray(results) || results.length === 0) return []
+    const map = new Map(results.map((item) => [item.key, item]))
+    const ordered = MODE_ORDER.map((k) => map.get(k)).filter(Boolean)
+    return ordered.length > 0 ? ordered : results
+  }, [results])
+
+  if (orderedResults.length === 0) return null
+
   const formatDuration = (totalMinutes) => {
     const rounded = Math.round(totalMinutes)
     if (rounded < 60) return `${rounded} menit`
@@ -13,138 +37,279 @@ export default function ResultsGrid({ results }) {
     return minutes > 0 ? `${hours} jam ${minutes} mnt` : `${hours} jam`
   }
 
-  // 2. Pisahkan moda pilihan utama user (Hero) dan moda komparasi (Alternatif)
-  const selectedOption = results.find((opt) => opt.is_selected) || results[0]
-  const alternatives = results.filter((opt) => opt.key !== selectedOption.key)
+  const selectedOption = orderedResults.find((opt) => opt.is_selected) || orderedResults[0]
+  const winnerOption = orderedResults.find((opt) => opt.recommended) || orderedResults[0]
+  const activeFocused = focusedMode || winnerOption?.key || selectedOption?.key
 
-  const getModeIcon = (key) => {
-    if (key === 'motorcycle') return '🏍️'
-    if (key === 'car') return '🚗'
-    if (key === 'krl') return '🚆'
-    return '⏱️'
+  const getLateBadge = (prob) => {
+    if (prob < 0.2) return 'text-emerald-300 bg-emerald-500/15 border-emerald-400/30'
+    if (prob < 0.5) return 'text-amber-300 bg-amber-500/15 border-amber-400/30'
+    return 'text-rose-300 bg-rose-500/15 border-rose-400/30'
   }
 
-  const getLateColor = (prob) => {
-    if (prob < 0.2) return 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20'
-    if (prob < 0.5) return 'text-amber-400 bg-amber-400/10 border-amber-400/20'
-    return 'text-rose-400 bg-rose-400/10 border-rose-400/20'
+  const toggleFlip = (key, e) => {
+    e.stopPropagation()
+    setFlippedMap((prev) => ({ ...prev, [key]: !prev[key] }))
   }
 
   return (
-    <div className="w-full space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      
-      {/* --- KARTU UTAMA (HERO CARD): Opsi Terpilih --- */}
-      <div className="relative overflow-hidden rounded-3xl bg-slate-900 border border-slate-800 shadow-xl">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-sky-500/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none" />
-        
-        <div className="p-6 relative z-10">
-          <div className="flex flex-col md:flex-row md:items-start justify-between mb-6 gap-4">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <span className="text-3xl drop-shadow-md">{getModeIcon(selectedOption.key)}</span>
-                <div>
-                  <h3 className="text-xl font-bold text-white leading-tight">
-                    {selectedOption.mode}
-                  </h3>
-                  <span className="text-[11px] text-sky-400 font-semibold tracking-wide">PILIHAN UTAMA ANDA</span>
-                </div>
-              </div>
-              <p className="text-xs text-slate-400 max-w-sm leading-relaxed mt-1">
-                {selectedOption.detail}
-              </p>
-              {selectedOption.recommended && (
-                <div className="mt-3 inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-md border border-emerald-500/20">
-                  ✨ Paling Direkomendasikan Algoritma
-                </div>
-              )}
-            </div>
-            
-            <div className="text-left md:text-right bg-slate-950/50 p-3 rounded-2xl border border-slate-800/80 w-full md:w-auto">
-              <p className="text-xs text-slate-400 font-medium mb-1">Total Waktu Tempuh</p>
-              <p className="text-3xl font-black text-white">
-                {formatDuration(selectedOption.duration_min)}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className={`p-4 rounded-2xl border ${getLateColor(selectedOption.p_late)}`}>
-              <p className="text-[10px] uppercase tracking-wider font-bold mb-1 opacity-80">Risiko Terlambat</p>
-              <p className="text-2xl font-bold">
-                {Math.round(selectedOption.p_late * 100)}%
-              </p>
-            </div>
-
-            <div className="p-4 rounded-2xl border border-slate-800 bg-slate-950/50">
-              <p className="text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1">Jejak Emisi CO₂</p>
-              <p className="text-xl font-bold text-slate-200 font-mono">
-                {selectedOption.co2_grams > 1000 
-                  ? `${(selectedOption.co2_grams / 1000).toFixed(1)} kg` 
-                  : `${selectedOption.co2_grams} g`}
-              </p>
-            </div>
-
-            <div className="p-4 rounded-2xl border border-slate-800 bg-slate-950/50">
-              <p className="text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1">Paparan AQI</p>
-              <p className="text-xs font-bold text-slate-200 leading-tight">
-                {selectedOption.aqi_risk}
-              </p>
-            </div>
-          </div>
+    <div className="w-full space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* Header Trade-Off & Pemenang DSS */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
+        <div>
+          <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400 font-bold">
+            Analisis Multi-Kriteria &bull; Trade-Off 3D
+          </span>
+          <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight mt-0.5">
+            Perbandingan KRL, Sepeda Motor &amp; Mobil Pribadi
+          </h2>
         </div>
+
+        {winnerOption && (
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 text-xs text-emerald-300 shadow-lg shadow-emerald-500/10">
+            <Crown className="w-4 h-4 text-amber-300 shrink-0" />
+            <span>
+              Rekomendasi DSS: <strong className="text-white">{winnerOption.mode}</strong>{' '}
+              <span className="font-mono text-emerald-300/90">
+                (Skor {computeDssPenalty(winnerOption)})
+              </span>
+            </span>
+          </div>
+        )}
       </div>
 
-      {/* --- KARTU ALTERNATIF (WHAT-IF) --- */}
-      {alternatives.length > 0 && (
-        <div className="pt-2">
-          <div className="flex items-center justify-between mb-3 pl-1">
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">
-              Komparasi Cerdas
-            </p>
-            <span className="text-[10px] text-slate-500">*vs moda pilihan Anda</span>
+      {/* Panggung 3D Trade-Off Interaktif */}
+      <Suspense
+        fallback={
+          <div className="h-[380px] rounded-3xl bg-slate-950/80 border border-slate-800 animate-pulse flex items-center justify-center text-xs font-mono text-slate-400">
+            Memuat Panggung Trade-Off 3D...
           </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {alternatives.map((alt) => {
-              const timeDiff = Math.round(alt.duration_min - selectedOption.duration_min)
-              const timeText = timeDiff > 0 ? `Lebih lambat ${timeDiff} mnt` : `Lebih cepat ${Math.abs(timeDiff)} mnt`
-              const timeColor = timeDiff > 0 ? 'text-rose-400 bg-rose-400/10' : 'text-emerald-400 bg-emerald-400/10'
+        }
+      >
+        <TradeOffStage3D
+          results={orderedResults}
+          focusedMode={activeFocused}
+          onSelectMode={(modeKey) => setFocusedMode(modeKey)}
+        />
+      </Suspense>
 
-              return (
-                <div key={alt.key} className="relative flex flex-col justify-center p-4 rounded-2xl border border-slate-800 bg-slate-900/40 hover:bg-slate-800/60 transition group overflow-hidden">
-                  {alt.recommended && (
-                    <div className="absolute top-0 right-0 w-16 h-16 bg-emerald-500/10 rounded-full blur-xl translate-x-1/2 -translate-y-1/2" />
-                  )}
-                  
-                  <div className="flex items-center justify-between z-10">
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl drop-shadow-sm group-hover:scale-110 transition-transform">{getModeIcon(alt.key)}</span>
-                      <div>
-                        <h4 className="text-sm font-bold text-slate-200">{alt.mode}</h4>
-                        <p className="text-[10px] text-slate-400 font-mono mt-0.5">
-                          {formatDuration(alt.duration_min)} • {Math.round(alt.p_late * 100)}% telat
-                        </p>
+      {/* 3 Kartu Perbandingan Moda dengan 3D Tilt & Perspective Flip */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {orderedResults.map((opt) => {
+          const meta = MODE_META[opt.key] || MODE_META.car
+          const isWinner = Boolean(opt.recommended)
+          const isSelected = Boolean(opt.is_selected)
+          const isFocused = activeFocused === opt.key
+          const isFlipped = Boolean(flippedMap[opt.key])
+          const pm25Val = parsePm25(opt.aqi_risk)
+          const penalty = computeDssPenalty(opt)
+          const lateTerm = (Number(opt.p_late || 0) * 0.65).toFixed(3)
+          const co2Term = ((Number(opt.co2_grams || 0) / 1000) * 0.35).toFixed(3)
+
+          const timeDiff = Math.round(opt.duration_min - selectedOption.duration_min)
+          const diffLabel =
+            opt.key === selectedOption.key
+              ? 'Baseline Pilihan Anda'
+              : timeDiff > 0
+                ? `+${timeDiff} mnt lebih lama`
+                : `${Math.abs(timeDiff)} mnt lebih cepat`
+
+          return (
+            <TiltCard3D
+              key={opt.key}
+              onClick={() => setFocusedMode(opt.key)}
+              onMouseEnter={() => setFocusedMode(opt.key)}
+              glowColor={isWinner ? 'rgba(16, 185, 129, 0.28)' : meta.glow}
+              maxTilt={7}
+              scaleOnHover={1.012}
+              className="cursor-pointer rounded-3xl"
+            >
+              <div className="perspective-1200 w-full h-full min-h-[370px]">
+                <div
+                  className={`relative w-full h-full min-h-[370px] preserve-3d transition-transform duration-700 ${
+                    isFlipped ? 'rotate-y-180' : ''
+                  }`}
+                >
+                  {/* FRONT FACE */}
+                  <div
+                    className={`backface-hidden relative h-full rounded-3xl p-5 flex flex-col justify-between border backdrop-blur-xl shadow-2xl overflow-hidden ${
+                      isWinner
+                        ? 'bg-gradient-to-b from-emerald-950/60 via-slate-900/95 to-slate-950/95 border-emerald-400/55 shadow-emerald-500/15'
+                        : isFocused || isSelected
+                          ? 'bg-slate-900/90 border-sky-400/50 shadow-sky-500/10'
+                          : 'bg-slate-900/75 border-slate-800/90'
+                    }`}
+                  >
+                    {/* Subtle spotlight glow on winner */}
+                    {isWinner && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-36 bg-emerald-400/18 blur-3xl rounded-full"
+                      />
+                    )}
+
+                    <div className="relative z-10 space-y-4">
+                      {/* Header Badges + Floating 3D Icon */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`p-3 rounded-2xl border shadow-lg transition-transform duration-300 ${meta.badge}`}
+                            style={{ transform: 'translateZ(26px)' }}
+                          >
+                            <ModeBadgeIcon modeKey={opt.key} className="w-6 h-6" />
+                          </div>
+                          <div>
+                            <h3 className="text-base font-extrabold text-white leading-snug">
+                              {opt.mode}
+                            </h3>
+                            <p className="text-[11px] font-mono text-slate-400">{diffLabel}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col items-end gap-1">
+                          {isWinner && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-mono text-[10px] font-bold animate-float-slow">
+                              <Crown className="w-3 h-3 text-amber-300" /> WINNER
+                            </span>
+                          )}
+                          {isSelected && (
+                            <span className="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-300 font-mono text-[10px] font-bold">
+                              DIPILIH
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Primary Hero Metric: Duration */}
+                      <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800/90 flex items-center justify-between">
+                        <div>
+                          <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+                            Total Waktu Tempuh
+                          </p>
+                          <p className="text-2xl font-black text-white mt-0.5">
+                            {formatDuration(opt.duration_min)}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+                            Skor Penalti
+                          </p>
+                          <p className={`text-lg font-black font-mono ${isWinner ? 'text-emerald-300' : 'text-slate-200'}`}>
+                            {penalty}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Secondary Metrics Grid */}
+                      <div className="grid grid-cols-3 gap-2">
+                        <div className={`p-2.5 rounded-xl border ${getLateBadge(opt.p_late)}`}>
+                          <p className="text-[10px] uppercase font-bold opacity-85">Telat</p>
+                          <p className="text-base font-extrabold font-mono mt-0.5">
+                            {Math.round(opt.p_late * 100)}%
+                          </p>
+                        </div>
+
+                        <div className="p-2.5 rounded-xl border border-slate-800 bg-slate-950/75">
+                          <p className="text-[10px] uppercase font-bold text-slate-400">CO₂</p>
+                          <p className="text-sm font-extrabold text-amber-300 font-mono mt-1">
+                            {opt.co2_grams > 1000
+                              ? `${(opt.co2_grams / 1000).toFixed(1)}kg`
+                              : `${Math.round(opt.co2_grams)}g`}
+                          </p>
+                        </div>
+
+                        <div className="p-2.5 rounded-xl border border-slate-800 bg-slate-950/75">
+                          <p className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1">
+                            <Wind className="w-3 h-3 text-violet-400" /> PM2.5
+                          </p>
+                          <p className="text-sm font-extrabold text-violet-300 font-mono mt-1">
+                            {pm25Val.toFixed(1)}
+                          </p>
+                        </div>
                       </div>
                     </div>
-                    
-                    <div className="text-right flex flex-col items-end gap-1">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded border border-current opacity-80 ${timeColor}`}>
-                        {timeText}
+
+                    {/* Footer Action */}
+                    <div className="relative z-10 pt-3 mt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-400 truncate max-w-[180px]">
+                        {opt.aqi_risk}
                       </span>
-                      {alt.recommended && (
-                        <span className="text-[9px] uppercase font-bold text-emerald-400 tracking-wider">
-                          Rekomendasi
-                        </span>
-                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => toggleFlip(opt.key, e)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold border border-slate-700/80 transition cursor-pointer shrink-0"
+                      >
+                        <RotateCw className="w-3 h-3 text-sky-400" />
+                        Detail 3D
+                      </button>
                     </div>
                   </div>
+
+                  {/* BACK FACE (3D Flip Detail Breakdown) */}
+                  <div
+                    className={`backface-hidden rotate-y-180 absolute inset-0 rounded-3xl p-5 flex flex-col justify-between border backdrop-blur-xl shadow-2xl overflow-hidden ${
+                      isWinner
+                        ? 'bg-slate-900/95 border-emerald-400/55'
+                        : 'bg-slate-900/95 border-sky-400/45'
+                    }`}
+                  >
+                    <div className="space-y-3.5">
+                      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <div className="flex items-center gap-2">
+                          <span className={`p-2 rounded-xl border ${meta.badge}`}>
+                            <ModeBadgeIcon modeKey={opt.key} className="w-4 h-4" />
+                          </span>
+                          <div>
+                            <h4 className="text-sm font-bold text-white">{opt.mode}</h4>
+                            <p className="text-[10px] font-mono text-slate-400">DSS UTILITY BREAKDOWN</p>
+                          </div>
+                        </div>
+                        {isWinner && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 font-mono text-[10px] font-bold">
+                            OPTIMAL
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 leading-relaxed">
+                        {opt.detail}
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5 font-mono text-[11px]">
+                        <div className="flex justify-between text-slate-400">
+                          <span>0.65 &times; P(Late)</span>
+                          <span className="text-rose-300">{lateTerm}</span>
+                        </div>
+                        <div className="flex justify-between text-slate-400">
+                          <span>0.35 &times; CO₂ (kg)</span>
+                          <span className="text-amber-300">{co2Term}</span>
+                        </div>
+                        <div className="flex justify-between pt-1.5 border-t border-slate-800 text-white font-bold">
+                          <span>Total Penalti DSS</span>
+                          <span className="text-emerald-300">{penalty}</span>
+                        </div>
+                      </div>
+
+                      <div className="p-2.5 rounded-xl bg-violet-500/10 border border-violet-500/25 text-[11px] text-violet-200">
+                        <strong>Paparan Udara:</strong> {opt.aqi_risk}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => toggleFlip(opt.key, e)}
+                      className="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold border border-slate-700 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <RotateCw className="w-3.5 h-3.5 text-sky-400" />
+                      Kembali ke Ringkasan
+                    </button>
+                  </div>
                 </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-      
+              </div>
+            </TiltCard3D>
+          )
+        })}
+      </div>
     </div>
   )
 }

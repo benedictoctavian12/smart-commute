@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Cpu, RefreshCw } from 'lucide-react'
+import { Activity, Cpu, RefreshCw, Sparkles } from 'lucide-react'
 import { fetchMlStatus, triggerMlRetrain } from '../../api/commuteApi'
+import TiltCard3D from '../three/TiltCard3D'
 import { ClassifierModelCard, JointLikelihoodCard, RegressorModelCard } from './evaluation'
 
-export default function EvaluationSteps() {
+export default function EvaluationSteps({ onStatusLoaded }) {
   const [mlStatus, setMlStatus] = useState(null)
   const [loadingStatus, setLoadingStatus] = useState(true)
   const [retraining, setRetraining] = useState(false)
@@ -13,7 +14,9 @@ export default function EvaluationSteps() {
     setLoadingStatus(true)
     setErrorMsg(null)
     try {
-      setMlStatus(await fetchMlStatus())
+      const data = await fetchMlStatus()
+      setMlStatus(data)
+      if (onStatusLoaded) onStatusLoaded(data)
     } catch (err) {
       setErrorMsg(err.message || 'Unable to connect to ML engine endpoint.')
     } finally {
@@ -24,18 +27,25 @@ export default function EvaluationSteps() {
   useEffect(() => {
     let isMounted = true
     fetchMlStatus()
-      .then((data) => { if (isMounted) setMlStatus(data) })
+      .then((data) => {
+        if (isMounted) {
+          setMlStatus(data)
+          if (onStatusLoaded) onStatusLoaded(data)
+        }
+      })
       .catch((err) => { if (isMounted) setErrorMsg(err.message || 'Unable to connect to ML engine endpoint.') })
       .finally(() => { if (isMounted) setLoadingStatus(false) })
     return () => { isMounted = false }
-  }, [])
+  }, [onStatusLoaded])
 
   const handleRetrain = async () => {
     if (retraining) return
     setRetraining(true)
     setErrorMsg(null)
     try {
-      setMlStatus(await triggerMlRetrain())
+      const data = await triggerMlRetrain()
+      setMlStatus(data)
+      if (onStatusLoaded) onStatusLoaded(data)
     } catch (err) {
       setErrorMsg(err.message || 'Multi-model retraining failed.')
     } finally {
@@ -89,6 +99,77 @@ export default function EvaluationSteps() {
           </div>
         ) : (
           <div className="space-y-5 relative z-10">
+            {/* 3D Mission Control Accuracy Summary Strip */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              {[
+                {
+                  label: 'Congestion RF Regressor',
+                  tag: 'MODEL #01',
+                  acc: congestionModel?.accuracy_pct ?? congestionModel?.accuracy_percentage,
+                  sub: `R² ${Number(congestionModel?.r2_score || 0).toFixed(4)} • ${Number(congestionModel?.total_records || 0).toLocaleString('en-US')} rows`,
+                  glow: 'rgba(56, 189, 248, 0.25)',
+                  border: 'border-sky-500/30',
+                  accentText: 'text-sky-300',
+                  bar: 'from-sky-400 to-emerald-400',
+                },
+                {
+                  label: 'Air Quality PM2.5 GBR',
+                  tag: 'MODEL #02',
+                  acc: aqModel?.accuracy_pct,
+                  sub: `R² ${Number(aqModel?.r2_score || 0).toFixed(4)} • ${Number(aqModel?.total_records || 0).toLocaleString('en-US')} rows`,
+                  glow: 'rgba(45, 212, 191, 0.25)',
+                  border: 'border-teal-500/30',
+                  accentText: 'text-teal-300',
+                  bar: 'from-teal-400 to-emerald-400',
+                },
+                {
+                  label: 'Delay Risk Classifier',
+                  tag: 'MODEL #03',
+                  acc: delayModel?.accuracy_pct ?? (delayModel?.accuracy ? Number(delayModel.accuracy) * 100 : undefined),
+                  sub: `ROC-AUC ${Number(delayModel?.roc_auc || 0).toFixed(4)} • ${Number(delayModel?.total_records || 0).toLocaleString('en-US')} rows`,
+                  glow: 'rgba(251, 191, 36, 0.25)',
+                  border: 'border-amber-500/30',
+                  accentText: 'text-amber-300',
+                  bar: 'from-amber-400 to-rose-400',
+                },
+              ].map((kpi) => {
+                const pctNum = Number(kpi.acc || 0)
+                return (
+                  <TiltCard3D
+                    key={kpi.tag}
+                    glowColor={kpi.glow}
+                    maxTilt={8}
+                    className={`p-4 rounded-2xl bg-slate-950/85 border ${kpi.border} shadow-xl backdrop-blur-md`}
+                  >
+                    <div className="flex items-center justify-between text-[10px] font-mono text-slate-400" style={{ transform: 'translateZ(14px)' }}>
+                      <span className={`font-bold ${kpi.accentText}`}>{kpi.tag}</span>
+                      <span className="inline-flex items-center gap-1 text-emerald-400">
+                        <Activity className="w-3 h-3" /> LIVE
+                      </span>
+                    </div>
+                    <p className="text-xs font-semibold text-slate-200 mt-1" style={{ transform: 'translateZ(16px)' }}>
+                      {kpi.label}
+                    </p>
+                    <div className="flex items-baseline justify-between mt-2" style={{ transform: 'translateZ(26px)' }}>
+                      <span className="text-3xl font-black text-emerald-400 font-mono tracking-tight">
+                        {pctNum.toFixed(2)}%
+                      </span>
+                      <Sparkles className="w-4 h-4 text-emerald-400/80" />
+                    </div>
+                    <div className="mt-2.5 h-1.5 rounded-full bg-slate-900 overflow-hidden border border-slate-800" style={{ transform: 'translateZ(12px)' }}>
+                      <div
+                        className={`h-full rounded-full bg-gradient-to-r ${kpi.bar} transition-all duration-700`}
+                        style={{ width: `${Math.max(8, Math.min(100, pctNum))}%` }}
+                      />
+                    </div>
+                    <p className="mt-2 text-[11px] font-mono text-slate-400" style={{ transform: 'translateZ(12px)' }}>
+                      {kpi.sub}
+                    </p>
+                  </TiltCard3D>
+                )
+              })}
+            </div>
+
             <RegressorModelCard title="Congestion RF Regressor" badgeText="MODEL #1 • TRAFFIC MULTIPLIER" accentColor="sky" modelData={congestionModel} unitLabel="x" />
             <RegressorModelCard title="Air Quality PM2.5 Regressor" badgeText="MODEL #2 • OPEN-METEO AQ" accentColor="teal" modelData={aqModel} unitLabel="µg/m³" />
             <ClassifierModelCard title="Delay Risk Classifier" badgeText="MODEL #3 • LATE PROBABILITY" modelData={delayModel} />

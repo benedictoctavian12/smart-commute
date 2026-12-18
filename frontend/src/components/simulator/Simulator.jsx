@@ -1,4 +1,3 @@
-import React from 'react'
 import CommuteMap from './CommuteMap'
 import TelemetryBanner from './TelemetryBanner'
 import ResultsGrid from './ResultsGrid'
@@ -38,7 +37,7 @@ export default function Simulator(props) {
       />
 
       {summary && <TelemetryBanner summary={summary} />}
-      {results && <ResultsGrid results={results} />}
+      {results && <ResultsGrid results={results} summary={summary} />}
     </div>
   )
 }

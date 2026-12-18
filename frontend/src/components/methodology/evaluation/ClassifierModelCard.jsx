@@ -1,6 +1,7 @@
-import React from 'react'
 import { Clock, Database, ShieldCheck, Target } from 'lucide-react'
-import FeatureImportanceList, { formatTimestamp } from './FeatureImportanceList'
+import TiltCard3D from '../../three/TiltCard3D'
+import FeatureImportanceList from './FeatureImportanceList'
+import { formatTimestamp } from './formatters'
 
 export default function ClassifierModelCard({ title, badgeText, modelData }) {
   if (!modelData) return null
@@ -32,51 +33,51 @@ export default function ClassifierModelCard({ title, badgeText, modelData }) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90 space-y-1">
-          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+        <TiltCard3D maxTilt={6} glowColor="rgba(52, 211, 153, 0.22)" className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-1">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold" style={{ transform: 'translateZ(10px)' }}>
             <span>Accuracy &amp; ROC-AUC</span>
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
           </div>
-          <p className="text-2xl font-black text-emerald-400 font-mono">{Number(accuracyPct).toFixed(2)}%</p>
-          <p className="text-[11px] text-amber-300 font-mono">ROC-AUC: {rocAuc.toFixed(4)}</p>
-        </div>
+          <p className="text-2xl font-black text-emerald-400 font-mono" style={{ transform: 'translateZ(20px)' }}>{Number(accuracyPct).toFixed(2)}%</p>
+          <p className="text-[11px] text-amber-300 font-mono" style={{ transform: 'translateZ(10px)' }}>ROC-AUC: {rocAuc.toFixed(4)}</p>
+        </TiltCard3D>
 
-        <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90 space-y-1">
-          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+        <TiltCard3D maxTilt={6} glowColor="rgba(251, 191, 36, 0.2)" className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-1">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold" style={{ transform: 'translateZ(10px)' }}>
             <span>Precision &amp; Recall</span>
             <Target className="w-3.5 h-3.5 text-amber-400" />
           </div>
-          <p className="text-base font-bold text-white font-mono">
+          <p className="text-base font-bold text-white font-mono" style={{ transform: 'translateZ(18px)' }}>
             Precision: {precisionPct.toFixed(2)}%
           </p>
-          <p className="text-xs text-sky-300 font-mono">
+          <p className="text-xs text-sky-300 font-mono" style={{ transform: 'translateZ(12px)' }}>
             Recall: {recallPct.toFixed(2)}%
           </p>
-        </div>
+        </TiltCard3D>
 
-        <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90 space-y-1">
-          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+        <TiltCard3D maxTilt={6} glowColor="rgba(129, 140, 248, 0.2)" className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-1">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold" style={{ transform: 'translateZ(10px)' }}>
             <span>Dataset Size</span>
             <Database className="w-3.5 h-3.5 text-indigo-400" />
           </div>
-          <p className="text-2xl font-black text-white font-mono">
+          <p className="text-2xl font-black text-white font-mono" style={{ transform: 'translateZ(20px)' }}>
             {Number(modelData.total_records || 0).toLocaleString('en-US')}
           </p>
-          <p className="text-[11px] text-indigo-300 font-mono">Binary Late Classification</p>
-        </div>
+          <p className="text-[11px] text-indigo-300 font-mono" style={{ transform: 'translateZ(10px)' }}>Binary Late Classification</p>
+        </TiltCard3D>
 
-        <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90 space-y-1">
-          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+        <TiltCard3D maxTilt={6} glowColor="rgba(251, 191, 36, 0.2)" className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-1">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold" style={{ transform: 'translateZ(10px)' }}>
             <span>Last Trained</span>
             <Clock className="w-3.5 h-3.5 text-amber-400" />
           </div>
-          <p className="text-xs font-semibold text-slate-200 leading-snug pt-0.5">
+          <p className="text-xs font-semibold text-slate-200 leading-snug pt-0.5" style={{ transform: 'translateZ(14px)' }}>
             {formatTimestamp(modelData.last_trained_at)}
           </p>
-          <p className="text-[11px] text-slate-500 font-mono">
+          <p className="text-[11px] text-slate-400 font-mono" style={{ transform: 'translateZ(10px)' }}>
             Split: {modelData.train_samples || 0} train / {modelData.test_samples || 0} test
           </p>
-        </div>
+        </TiltCard3D>
       </div>
 
       <FeatureImportanceList
