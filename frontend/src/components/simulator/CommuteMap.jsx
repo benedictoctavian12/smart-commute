@@ -17,16 +17,32 @@ function MapController({ centerCoords, originCoords, destCoords }) {
   const map = useMap()
 
   useEffect(() => {
-    if (originCoords && destCoords) {
-      const bounds = L.latLngBounds([originCoords, destCoords])
-      if (bounds.isValid()) {
-        map.fitBounds(bounds, { padding: [55, 55], maxZoom: 14, animate: true, duration: 0.9 })
-        return
+    const syncViewport = (animate = true) => {
+      if (originCoords && destCoords) {
+        const bounds = L.latLngBounds([originCoords, destCoords])
+        if (bounds.isValid()) {
+          map.fitBounds(bounds, {
+            padding: [55, 55],
+            maxZoom: 14,
+            animate,
+            duration: animate ? 0.9 : 0,
+          })
+          return
+        }
+      }
+      if (centerCoords) {
+        map.flyTo(centerCoords, 13, { duration: animate ? 1.0 : 0 })
       }
     }
-    if (centerCoords) {
-      map.flyTo(centerCoords, 13, { duration: 1.0 })
+
+    syncViewport(true)
+
+    const handleResize = () => {
+      map.invalidateSize()
+      syncViewport(false)
     }
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
   }, [centerCoords, originCoords, destCoords, map])
 
   return null

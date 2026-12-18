@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Bike, Car, Check, ChevronDown, Sparkles, TrainFront } from 'lucide-react'
+import {
+  ArrowRight,
+  Bike,
+  BookmarkCheck,
+  BookmarkPlus,
+  Car,
+  Check,
+  ChevronDown,
+  ReceiptText,
+  Sparkles,
+  TrainFront,
+  X,
+} from 'lucide-react'
 import ScrollReveal from '../three/ScrollReveal'
 import TradeOffStage3D from '../three/TradeOffStage3D'
 import {
@@ -8,6 +20,13 @@ import {
   parsePm25,
   safeNum,
 } from '../three/tradeOffUtils'
+import {
+  MODE_LABELS,
+  buildTripNotePayload,
+  computeEstimatedArrival,
+  formatTripDuration,
+  normalizeTimeHHMM,
+} from '../../hooks/useTripNotes'
 
 const PREVIEW_MODES = [
   {
@@ -38,25 +57,50 @@ function ModeIcon({ modeKey, className = 'w-4 h-4' }) {
 
 export default function ResultsGrid({
   results,
+  summary,
   selectedMode = 'motorcycle',
   routesPreview = [],
   selectedRouteId = 0,
+  originText = '',
+  destText = '',
+  originCoords = null,
+  destCoords = null,
+  departureTime = '07:30',
+  targetArrivalTime = '09:00',
+  dayType = 'weekday',
+  driverSkill = 'pro',
   onAnalyze,
+  onSaveNote,
+  onOpenNotes,
   loading = false,
 }) {
   const [pinnedMode, setPinnedMode] = useState(null)
   const [hoveredMode, setHoveredMode] = useState(null)
   const [hoverExpandedMode, setHoverExpandedMode] = useState(null)
   const [previewHovered, setPreviewHovered] = useState(null)
+  const [savingModeKey, setSavingModeKey] = useState(null)
+  const [noteDraft, setNoteDraft] = useState('')
+  const [justSavedModeKey, setJustSavedModeKey] = useState(null)
   const hoverTimerRef = useRef(null)
+  const savedTimerRef = useRef(null)
+  const noteInputRef = useRef(null)
   const rowRefs = useRef({})
   const indicatorRef = useRef(null)
 
   useEffect(() => {
     return () => {
       if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current)
     }
   }, [])
+
+  useEffect(() => {
+    if (!savingModeKey) return undefined
+    const rafId = window.requestAnimationFrame(() => {
+      noteInputRef.current?.focus()
+    })
+    return () => window.cancelAnimationFrame(rafId)
+  }, [savingModeKey])
 
   const orderedResults = useMemo(() => {
     if (!results || !Array.isArray(results) || results.length === 0) return []
@@ -300,6 +344,47 @@ export default function ResultsGrid({
     setPinnedMode((prev) => (prev === key ? null : key))
   }
 
+  const handleToggleSaveForm = (modeKey) => {
+    setSavingModeKey((prev) => {
+      if (prev === modeKey) {
+        setNoteDraft('')
+        return null
+      }
+      setNoteDraft('')
+      return modeKey
+    })
+  }
+
+  const handleSubmitNote = (e, opt) => {
+    e.preventDefault()
+    if (!onSaveNote || !opt) return
+
+    const payload = buildTripNotePayload({
+      option: opt,
+      summary,
+      results: orderedResults,
+      originText,
+      destText,
+      originCoords,
+      destCoords,
+      departureTime,
+      targetArrivalTime,
+      dayType,
+      driverSkill,
+      selectedRouteId,
+      userNote: noteDraft,
+    })
+
+    onSaveNote(payload)
+    setSavingModeKey(null)
+    setNoteDraft('')
+    setJustSavedModeKey(opt.key)
+    if (savedTimerRef.current) clearTimeout(savedTimerRef.current)
+    savedTimerRef.current = setTimeout(() => {
+      setJustSavedModeKey(null)
+    }, 5200)
+  }
+
   const getLateTone = (prob) => {
     const p = safeNum(prob, 0)
     if (p < 0.25) {
@@ -364,7 +449,10 @@ export default function ResultsGrid({
             const isWinner = Boolean(opt.recommended)
             const isSelected = Boolean(opt.is_selected)
             const isExpanded = expandedMode === opt.key
-            const isHighlighted = hoveredMode === opt.key || isExpanded
+            const isSavingThis = savingModeKey === opt.key
+            const isJustSaved = justSavedModeKey === opt.key
+            const showPrimarySaveBtn = Boolean(onSaveNote) && (isWinner || isSelected)
+            const isHighlighted = hoveredMode === opt.key || isExpanded || isSavingThis
 
             const durVal = safeNum(opt.duration_min, 0)
             const selectedDurVal = safeNum(selectedOption?.duration_min, 0)
@@ -373,6 +461,9 @@ export default function ResultsGrid({
             const pm25Val = parsePm25(opt.aqi_risk)
             const penalty = computeDssPenalty(opt)
             const lateTone = getLateTone(pLateVal)
+            const depHHMM = normalizeTimeHHMM(departureTime || summary?.planned_departure, '07:30')
+            const estArrival = computeEstimatedArrival(depHHMM, durVal)
+            const shortMode = MODE_LABELS[opt.key]?.short || opt.mode
 
             const timeDiff = Math.round(durVal - selectedDurVal)
             const diffLabel =
@@ -402,79 +493,206 @@ export default function ResultsGrid({
                 } ${isHighlighted && !isWinner ? 'bg-white/[0.025]' : ''}`}
               >
                 {/* Surface Summary Row */}
-                <button
-                  type="button"
-                  aria-expanded={isExpanded}
-                  onClick={() => handleToggleRow(opt.key)}
-                  className="w-full text-left px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer focus:outline-none focus-visible:bg-white/[0.04]"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div
-                      className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 ${
-                        isHighlighted ? 'scale-[1.07]' : ''
-                      } ${
-                        isWinner
-                          ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                          : 'bg-white/[0.03] border-white/10 text-zinc-300'
-                      }`}
-                    >
-                      <ModeIcon modeKey={opt.key} className="w-4 h-4" />
-                    </div>
-
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm sm:text-[15px] font-semibold text-zinc-50">
-                          {opt.mode}
-                        </span>
-                        {isWinner && (
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-medium">
-                            Rekomendasi Utama
-                          </span>
-                        )}
-                        {isSelected && (
-                          <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/10 text-zinc-300 text-[10px] font-medium">
-                            Dipilih
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-zinc-500 mt-0.5">{diffLabel}</p>
-                    </div>
-                  </div>
-
-                  {/* Surface Core Numbers */}
-                  <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 pl-12 sm:pl-0">
-                    <div className="text-left sm:text-right">
-                      <span className="block text-[10px] uppercase tracking-wider text-zinc-500">
-                        Estimasi
-                      </span>
-                      <span className="text-base sm:text-lg font-semibold text-zinc-50 tabular-nums">
-                        {formatDuration(durVal)}
-                      </span>
-                    </div>
-
-                    <div className="text-left sm:text-right">
-                      <span className="block text-[10px] uppercase tracking-wider text-zinc-500">
-                        Risiko Telat
-                      </span>
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 mt-0.5 rounded-md border text-xs font-medium tabular-nums ${lateTone.badge}`}
-                      >
-                        {Math.round(pLateVal * 100)}%
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1 text-xs text-zinc-500 shrink-0">
-                      <span className="hidden md:inline">
-                        {isExpanded ? 'Tutup' : 'Detail'}
-                      </span>
-                      <ChevronDown
-                        className={`w-4 h-4 transition-transform duration-300 ${
-                          isExpanded ? 'rotate-180 text-emerald-400' : 'text-zinc-500'
+                <div className="px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    onClick={() => handleToggleRow(opt.key)}
+                    className="flex-1 min-w-0 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer focus:outline-none"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 ${
+                          isHighlighted ? 'scale-[1.07]' : ''
+                        } ${
+                          isWinner
+                            ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                            : 'bg-white/[0.03] border-white/10 text-zinc-300'
                         }`}
-                      />
+                      >
+                        <ModeIcon modeKey={opt.key} className="w-4 h-4" />
+                      </div>
+
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm sm:text-[15px] font-semibold text-zinc-50">
+                            {opt.mode}
+                          </span>
+                          {isWinner && (
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-medium">
+                              Rekomendasi Utama
+                            </span>
+                          )}
+                          {isSelected && (
+                            <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/10 text-zinc-300 text-[10px] font-medium">
+                              Dipilih
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-zinc-500 mt-0.5">{diffLabel}</p>
+                      </div>
                     </div>
+
+                    {/* Surface Core Numbers */}
+                    <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-5 pl-12 sm:pl-0">
+                      <div className="text-left sm:text-right">
+                        <span className="block text-[10px] uppercase tracking-wider text-zinc-500">
+                          Estimasi
+                        </span>
+                        <span className="text-base sm:text-lg font-semibold text-zinc-50 tabular-nums">
+                          {formatDuration(durVal)}
+                        </span>
+                      </div>
+
+                      <div className="text-left sm:text-right">
+                        <span className="block text-[10px] uppercase tracking-wider text-zinc-500">
+                          Risiko Telat
+                        </span>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 mt-0.5 rounded-md border text-xs font-medium tabular-nums ${lateTone.badge}`}
+                        >
+                          {Math.round(pLateVal * 100)}%
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1 text-xs text-zinc-500 shrink-0">
+                        <span className="hidden lg:inline">
+                          {isExpanded ? 'Tutup' : 'Detail'}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform duration-300 ${
+                            isExpanded ? 'rotate-180 text-emerald-400' : 'text-zinc-500'
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  </button>
+
+                  {/* Clean Save-to-Note Action on Selected / Recommended Modes */}
+                  {showPrimarySaveBtn && (
+                    <div className="pl-12 sm:pl-2 sm:border-l sm:border-white/[0.08] flex items-center gap-2 shrink-0">
+                      {isJustSaved && !isSavingThis ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-emerald-300 text-[11px] font-medium">
+                            <BookmarkCheck className="w-3.5 h-3.5" />
+                            <span>Tersimpan</span>
+                          </span>
+                          {onOpenNotes && (
+                            <button
+                              type="button"
+                              onClick={onOpenNotes}
+                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-white/10 bg-[#181c22] hover:bg-[#1f242c] text-zinc-200 text-[11px] font-medium transition-colors cursor-pointer"
+                            >
+                              <ReceiptText className="w-3 h-3 text-emerald-400" />
+                              <span>Lihat</span>
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSaveForm(opt.key)}
+                          aria-expanded={isSavingThis}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                            isSavingThis
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                              : isWinner
+                                ? 'bg-emerald-500/[0.08] hover:bg-emerald-500/15 border-emerald-500/25 text-emerald-300'
+                                : 'bg-white/[0.03] hover:bg-white/[0.07] border-white/10 text-zinc-300 hover:text-zinc-100'
+                          }`}
+                        >
+                          <BookmarkPlus className="w-3.5 h-3.5 shrink-0" />
+                          <span>Simpan ke Nota</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Compact Inline Mini-Form (Receipt Stub Style — No Heavy Modal) */}
+                <div className="disclosure-grid" data-open={isSavingThis ? 'true' : 'false'}>
+                  <div className="disclosure-inner">
+                    <form
+                      onSubmit={(e) => handleSubmitNote(e, opt)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.stopPropagation()
+                          setSavingModeKey(null)
+                          setNoteDraft('')
+                        }
+                      }}
+                      className="mx-4 mb-4 sm:mx-5 rounded-lg bg-[#0e1013] border border-dashed border-emerald-500/30 p-3 sm:p-3.5 space-y-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-zinc-300">
+                          <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+                            <ReceiptText className="w-3 h-3" />
+                            NOTA {shortMode.toUpperCase()}
+                          </span>
+                          <span className="text-zinc-600">•</span>
+                          <span className="tabular-nums">
+                            {depHHMM} → {estArrival} WIB
+                          </span>
+                          <span className="text-zinc-600">•</span>
+                          <span className="tabular-nums text-zinc-400">
+                            {formatTripDuration(durVal)}
+                          </span>
+                          <span className="text-zinc-600">•</span>
+                          <span
+                            className={`tabular-nums ${
+                              lateTone.label === 'Rendah' ? 'text-emerald-300' : 'text-amber-300'
+                            }`}
+                          >
+                            Risiko {Math.round(pLateVal * 100)}%
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSavingModeKey(null)
+                            setNoteDraft('')
+                          }}
+                          className="text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer"
+                          aria-label="Tutup form nota"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <input
+                          ref={isSavingThis ? noteInputRef : undefined}
+                          type="text"
+                          value={noteDraft}
+                          onChange={(e) => setNoteDraft(e.target.value)}
+                          maxLength={240}
+                          placeholder="Catatan kecil (opsional) — misal: Meeting kelompok di kampus, bawa jas hujan"
+                          className="flex-1 min-w-0 px-3 py-1.5 rounded-md bg-[#13161b] border border-white/10 focus:border-emerald-500/45 focus:outline-none text-xs text-zinc-100 placeholder:text-zinc-500"
+                        />
+                        <div className="flex items-center justify-end gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSavingModeKey(null)
+                              setNoteDraft('')
+                            }}
+                            className="px-2.5 py-1.5 rounded-md border border-white/10 bg-white/[0.02] hover:bg-white/[0.06] text-xs text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+                          >
+                            Batal
+                          </button>
+                          <button
+                            type="submit"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-500 hover:bg-emerald-400 text-[#0e1013] text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Simpan Nota</span>
+                          </button>
+                        </div>
+                      </div>
+                    </form>
                   </div>
-                </button>
+                </div>
 
                 {/* Progressive Disclosure Expanded Details (GPU grid-template-rows) */}
                 <div className="disclosure-grid" data-open={isExpanded ? 'true' : 'false'}>
@@ -542,9 +760,21 @@ export default function ResultsGrid({
                           <p className="leading-relaxed">
                             {opt.detail || opt.aqi_risk || 'Estimasi dihitung berdasarkan kondisi rute dan cuaca terkini.'}
                           </p>
-                          <span className="text-[11px] text-zinc-500 tabular-nums whitespace-nowrap shrink-0">
-                            Indeks penalti: <strong className="text-zinc-200">{penalty}</strong>
-                          </span>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="text-[11px] text-zinc-500 tabular-nums whitespace-nowrap">
+                              Indeks penalti: <strong className="text-zinc-200">{penalty}</strong>
+                            </span>
+                            {!showPrimarySaveBtn && onSaveNote && (
+                              <button
+                                type="button"
+                                onClick={() => handleToggleSaveForm(opt.key)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] text-[11px] text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <BookmarkPlus className="w-3 h-3" />
+                                <span>{isJustSaved ? 'Tersimpan' : 'Simpan ke Nota'}</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>

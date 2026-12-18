@@ -11,10 +11,18 @@ export default function Simulator(props) {
     handleAnalyze,
     routesPreview,
     selectedRouteId,
+    originText,
+    destText,
+    originCoords,
+    destCoords,
     departureTime,
+    targetArrivalTime,
     dayType,
+    driverSkill,
     selectedMode,
     loading,
+    onSaveNote,
+    onOpenNotes,
   } = props
 
   return (
@@ -60,7 +68,17 @@ export default function Simulator(props) {
         selectedMode={selectedMode}
         routesPreview={routesPreview}
         selectedRouteId={selectedRouteId}
+        originText={originText}
+        destText={destText}
+        originCoords={originCoords}
+        destCoords={destCoords}
+        departureTime={departureTime}
+        targetArrivalTime={targetArrivalTime}
+        dayType={dayType}
+        driverSkill={driverSkill}
         onAnalyze={handleAnalyze}
+        onSaveNote={onSaveNote}
+        onOpenNotes={onOpenNotes}
         loading={loading}
       />
     </div>

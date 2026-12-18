@@ -14,6 +14,8 @@ export function useCommuteSimulator() {
   const [pickingTarget, setPickingTarget] = useState(null) // null | 'origin' | 'destination'
   const [resolvingPin, setResolvingPin] = useState(null) // null | 'origin' | 'destination'
   const geocodeSeqRef = useRef({ origin: 0, destination: 0 })
+  const analyzeSeqRef = useRef(0)
+  const skipNextPreviewEffectRef = useRef(false)
   const isMountedRef = useRef(true)
 
   useEffect(() => {
@@ -43,6 +45,10 @@ export function useCommuteSimulator() {
   // Ambil rute otomatis tiap kali asal, tujuan, atau moda berubah
   useEffect(() => {
     if (!originCoords || !destCoords) return undefined
+    if (skipNextPreviewEffectRef.current) {
+      skipNextPreviewEffectRef.current = false
+      return undefined
+    }
 
     let isMounted = true
     getRoutePreviewApi(originCoords, destCoords, selectedMode)
@@ -177,6 +183,7 @@ export function useCommuteSimulator() {
   }
 
   const handleAnalyze = async () => {
+    const seq = ++analyzeSeqRef.current
     setLoading(true)
     setErrorMsg(null)
     try {
@@ -196,7 +203,7 @@ export function useCommuteSimulator() {
         selectedRoute: activeRoute,
       })
 
-      if (isMountedRef.current && data) {
+      if (isMountedRef.current && analyzeSeqRef.current === seq && data) {
         setSummary(data.summary)
         setResults(data.options)
         if (data.routes_preview && data.routes_preview.length > 0) {
@@ -205,11 +212,148 @@ export function useCommuteSimulator() {
       }
     } catch (err) {
       console.error('Gagal eksekusi analisis:', err)
-      if (isMountedRef.current) {
+      if (isMountedRef.current && analyzeSeqRef.current === seq) {
         setErrorMsg(err.message || 'Gagal menghubungkan ke backend analisis.')
       }
     } finally {
-      if (isMountedRef.current) {
+      if (isMountedRef.current && analyzeSeqRef.current === seq) {
+        setLoading(false)
+      }
+    }
+  }
+
+  /**
+   * Memuat ulang parameter rute dari Nota Perjalanan ke peta & simulator,
+   * langsung menampilkan snapshot tersimpan (bila ada), lalu menyegarkan rute
+   * dan hasil analisis secara otomatis di latar belakang.
+   */
+  const handleLoadTripNote = async (note) => {
+    if (!note) return
+
+    const seq = ++analyzeSeqRef.current
+    setErrorMsg(null)
+    setPickingTarget(null)
+    geocodeSeqRef.current.origin += 1
+    geocodeSeqRef.current.destination += 1
+    setResolvingPin(null)
+
+    const validPair = (coords) =>
+      Array.isArray(coords) &&
+      coords.length >= 2 &&
+      Number.isFinite(Number(coords[0])) &&
+      Number.isFinite(Number(coords[1]))
+
+    const nextMode = ['krl', 'motorcycle', 'car'].includes(note.modeKey)
+      ? note.modeKey
+      : selectedMode
+    const nextDeparture = note.departureTime || departureTime
+    const nextTargetArrival = note.targetArrivalTime || targetArrivalTime
+    const nextDayType = note.dayType || dayType
+    const nextDriverSkill = note.driverSkill || driverSkill
+    const nextOriginText = note.originText || originText
+    const nextDestText = note.destText || destText
+    const desiredRouteId = Number.isFinite(Number(note.selectedRouteId))
+      ? Number(note.selectedRouteId)
+      : 0
+
+    let nextOriginCoords = validPair(note.originCoords)
+      ? [Number(note.originCoords[0]), Number(note.originCoords[1])]
+      : null
+    let nextDestCoords = validPair(note.destCoords)
+      ? [Number(note.destCoords[0]), Number(note.destCoords[1])]
+      : null
+
+    setOriginText(nextOriginText)
+    setDestText(nextDestText)
+    setDepartureTime(nextDeparture)
+    setTargetArrivalTime(nextTargetArrival)
+    setDayType(nextDayType)
+    setDriverSkill(nextDriverSkill)
+
+    // Tampilkan snapshot hasil terakhir seketika agar respons terasa instan
+    const hasSnapshot =
+      Boolean(note.snapshot?.summary) &&
+      Array.isArray(note.snapshot?.results) &&
+      note.snapshot.results.length > 0
+
+    if (hasSnapshot) {
+      setSummary(note.snapshot.summary)
+      setResults(
+        note.snapshot.results.map((opt) => ({
+          ...opt,
+          is_selected: opt.key === nextMode,
+        }))
+      )
+    }
+
+    // Fallback geocoding apabila nota tidak menyimpan koordinat
+    if (!nextOriginCoords && nextOriginText) {
+      const geoOrigin = await geocodeSearch(nextOriginText)
+      if (!isMountedRef.current || analyzeSeqRef.current !== seq) return
+      if (geoOrigin) nextOriginCoords = [geoOrigin.lat, geoOrigin.lng]
+    }
+    if (!nextDestCoords && nextDestText) {
+      const geoDest = await geocodeSearch(nextDestText)
+      if (!isMountedRef.current || analyzeSeqRef.current !== seq) return
+      if (geoDest) nextDestCoords = [geoDest.lat, geoDest.lng]
+    }
+
+    if (!nextOriginCoords || !nextDestCoords) {
+      setSelectedMode(nextMode)
+      if (!hasSnapshot && isMountedRef.current && analyzeSeqRef.current === seq) {
+        setErrorMsg('Koordinat rute pada nota tidak tersedia untuk ditampilkan di peta.')
+      }
+      return
+    }
+
+    skipNextPreviewEffectRef.current = true
+    setSelectedMode(nextMode)
+    setOriginCoords(nextOriginCoords)
+    setDestCoords(nextDestCoords)
+    setActiveFocus(nextOriginCoords)
+
+    setLoading(true)
+    try {
+      let activeRoute = null
+      try {
+        const previewData = await getRoutePreviewApi(nextOriginCoords, nextDestCoords, nextMode)
+        if (!isMountedRef.current || analyzeSeqRef.current !== seq) return
+        if (previewData?.routes && previewData.routes.length > 0) {
+          setRoutesPreview(previewData.routes)
+          const matchedRoute =
+            previewData.routes.find((r) => r.id === desiredRouteId) || previewData.routes[0]
+          setSelectedRouteId(matchedRoute.id ?? 0)
+          activeRoute = matchedRoute
+        }
+      } catch (previewErr) {
+        console.error('Gagal memuat pratinjau rute nota:', previewErr)
+      }
+
+      const data = await analyzeRouteApi({
+        originCoords: nextOriginCoords,
+        destCoords: nextDestCoords,
+        selectedMode: nextMode,
+        driverSkill: nextDriverSkill,
+        departureTime: nextDeparture,
+        dayType: nextDayType,
+        targetArrivalTime: nextTargetArrival,
+        selectedRoute: activeRoute,
+      })
+
+      if (isMountedRef.current && analyzeSeqRef.current === seq && data) {
+        setSummary(data.summary)
+        setResults(data.options)
+        if (data.routes_preview && data.routes_preview.length > 0) {
+          setRoutesPreview(data.routes_preview)
+        }
+      }
+    } catch (err) {
+      console.error('Gagal menyegarkan analisis dari nota:', err)
+      if (!hasSnapshot && isMountedRef.current && analyzeSeqRef.current === seq) {
+        setErrorMsg(err.message || 'Gagal menghubungkan ke backend analisis.')
+      }
+    } finally {
+      if (isMountedRef.current && analyzeSeqRef.current === seq) {
         setLoading(false)
       }
     }
@@ -250,5 +394,6 @@ export function useCommuteSimulator() {
     handleSwapLocations,
     handleApplyPreset,
     handleAnalyze,
+    handleLoadTripNote,
   }
 }

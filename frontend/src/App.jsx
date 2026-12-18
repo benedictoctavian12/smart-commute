@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import Navbar from './components/layout/Navbar'
 import SideNavRail from './components/layout/SideNavRail'
+import TripNotesDrawer from './components/layout/TripNotesDrawer'
 import {
   CorridorDriftBackdrop,
   SignalLatticeBackdrop,
@@ -13,6 +14,7 @@ import GlassyLoader from './components/layout/GlassyLoader'
 import LiteModeProvider from './components/three/LiteModeProvider'
 import { useLiteMode } from './components/three/use3DPerformance'
 import { useCommuteSimulator } from './hooks/UseCommuteSimulator'
+import { useTripNotes } from './hooks/useTripNotes'
 
 const PAGE_IDS = ['beranda', 'simulasi', 'metodologi']
 const SWAP_DURATION_MS = 540
@@ -118,8 +120,10 @@ function AppShell() {
   const [leavingPage, setLeavingPage] = useState(null)
   const [direction, setDirection] = useState(1) // 1 = forward, -1 = backward
   const [navProgress, setNavProgress] = useState(33.33)
+  const [isNotesOpen, setIsNotesOpen] = useState(false)
   const { liteMode } = useLiteMode()
   const simulator = useCommuteSimulator()
+  const { notes, notesCount, addNote, removeNote } = useTripNotes()
 
   const activeScrollerRef = useRef(null)
   const swapTimerRef = useRef(null)
@@ -276,6 +280,7 @@ function AppShell() {
     if (typeof window === 'undefined') return undefined
 
     const canSwapNow = () => {
+      if (isNotesOpen) return false
       if (leavingPage !== null) return false
       return Date.now() - lastSwapAtRef.current >= SWAP_COOLDOWN_MS
     }
@@ -388,7 +393,23 @@ function AppShell() {
       window.removeEventListener('touchend', handleTouchEnd)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [activePage, leavingPage, stepPage])
+  }, [activePage, leavingPage, stepPage, isNotesOpen])
+
+  const handleShowNoteOnMap = useCallback(
+    (note) => {
+      setIsNotesOpen(false)
+      if (activePage !== 'simulasi') {
+        navigateToPage('simulasi')
+      } else if (activeScrollerRef.current) {
+        activeScrollerRef.current.scrollTo({
+          top: 0,
+          behavior: prefersReducedMotion() || liteMode ? 'auto' : 'smooth',
+        })
+      }
+      simulator.handleLoadTripNote(note)
+    },
+    [activePage, liteMode, navigateToPage, simulator]
+  )
 
   const renderPageBody = (pageId) => {
     if (pageId === 'beranda') {
@@ -410,7 +431,11 @@ function AppShell() {
         <div className="theme-simulasi relative flex-1 flex flex-col overflow-x-clip">
           <CorridorDriftBackdrop />
           <div className="relative z-10 flex-1 pt-6 pb-12 sm:pt-8 sm:pb-14">
-            <Simulator {...simulator} />
+            <Simulator
+              {...simulator}
+              onSaveNote={addNote}
+              onOpenNotes={() => setIsNotesOpen(true)}
+            />
           </div>
           <PageCardFooter pageId="simulasi" onNavigate={navigateToPage} />
         </div>
@@ -445,6 +470,19 @@ function AppShell() {
         activeSection={activePage}
         onNavigate={navigateToPage}
         progressPct={navProgress}
+        notesCount={notesCount}
+        isNotesOpen={isNotesOpen}
+        onToggleNotes={() => setIsNotesOpen((prev) => !prev)}
+      />
+
+      {/* Slide-Over Trip Notes Drawer */}
+      <TripNotesDrawer
+        isOpen={isNotesOpen}
+        onClose={() => setIsNotesOpen(false)}
+        notes={notes}
+        onShowOnMap={handleShowNoteOnMap}
+        onDeleteNote={removeNote}
+        onGoToSimulator={() => navigateToPage('simulasi')}
       />
 
       {/* Persistent Middle-Right Card-Swap Rail */}
