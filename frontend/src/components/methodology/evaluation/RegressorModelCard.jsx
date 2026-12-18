@@ -2,7 +2,7 @@ import { Activity, Clock, Database, Sparkles } from 'lucide-react'
 import ScrollReveal from '../../three/ScrollReveal'
 import TiltCard3D from '../../three/TiltCard3D'
 import FeatureImportanceList from './FeatureImportanceList'
-import { formatTimestamp } from './formatters'
+import { formatFixedMetric, formatSafeInt, formatTimestamp, toSafeNumber } from './formatters'
 
 export default function RegressorModelCard({
   title,
@@ -13,7 +13,16 @@ export default function RegressorModelCard({
 }) {
   if (!modelData) return null
 
-  const accuracyPct = modelData.accuracy_pct ?? modelData.accuracy_percentage ?? 0
+  const accuracyPct = toSafeNumber(modelData.accuracy_pct ?? modelData.accuracy_percentage, 0)
+  const r2Score = toSafeNumber(modelData.r2_score, 0)
+  const mae = toSafeNumber(modelData.mae, 0)
+  const rmse = toSafeNumber(modelData.rmse, 0)
+  const totalRecords = formatSafeInt(modelData.total_records ?? modelData.dataset_size, 0)
+  const recent24h = formatSafeInt(modelData.recent_24h_records, 0)
+  const recent7d = formatSafeInt(modelData.recent_7d_records, 0)
+  const hasRecentGrowth = modelData.recent_24h_records != null || modelData.recent_7d_records != null
+  const trainSamples = formatSafeInt(modelData.train_samples, 0)
+  const testSamples = formatSafeInt(modelData.test_samples, 0)
   const badgeClasses =
     accentColor === 'teal'
       ? 'bg-teal-500/10 text-teal-400 border-teal-500/20'
@@ -38,7 +47,7 @@ export default function RegressorModelCard({
           </div>
           <h4 className="text-lg font-bold text-white mt-1">{title}</h4>
           <p className="text-xs text-slate-400">
-            Algorithm: <span className="text-slate-200 font-semibold">{modelData.model_type}</span> (80/20 Train-Test Split)
+            Algorithm: <span className="text-slate-200 font-semibold">{modelData.model_type || 'ML Regressor'}</span> (80/20 Train-Test Split)
           </p>
         </div>
       </div>
@@ -49,8 +58,8 @@ export default function RegressorModelCard({
             <span>R² Accuracy</span>
             <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
           </div>
-          <p className="text-2xl font-black text-emerald-400 font-mono" style={{ transform: 'translateZ(20px)' }}>{Number(accuracyPct).toFixed(2)}%</p>
-          <p className="text-[11px] text-slate-400 font-mono" style={{ transform: 'translateZ(10px)' }}>R² Score: {Number(modelData.r2_score || 0).toFixed(4)}</p>
+          <p className="text-2xl font-black text-emerald-400 font-mono" style={{ transform: 'translateZ(20px)' }}>{formatFixedMetric(accuracyPct, 2)}%</p>
+          <p className="text-[11px] text-slate-400 font-mono" style={{ transform: 'translateZ(10px)' }}>R² Score: {formatFixedMetric(r2Score, 4)}</p>
         </TiltCard3D>
 
         <TiltCard3D maxTilt={6} glowColor="rgba(56, 189, 248, 0.2)" className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-1">
@@ -59,10 +68,10 @@ export default function RegressorModelCard({
             <Activity className="w-3.5 h-3.5 text-sky-400" />
           </div>
           <p className="text-base font-bold text-white font-mono" style={{ transform: 'translateZ(18px)' }}>
-            MAE: {Number(modelData.mae || 0).toFixed(4)} {unitLabel}
+            MAE: {formatFixedMetric(mae, 4)} {unitLabel}
           </p>
           <p className="text-xs text-sky-300 font-mono" style={{ transform: 'translateZ(12px)' }}>
-            RMSE: {Number(modelData.rmse || 0).toFixed(4)} {unitLabel}
+            RMSE: {formatFixedMetric(rmse, 4)} {unitLabel}
           </p>
         </TiltCard3D>
 
@@ -72,11 +81,11 @@ export default function RegressorModelCard({
             <Database className="w-3.5 h-3.5 text-indigo-400" />
           </div>
           <p className="text-2xl font-black text-white font-mono" style={{ transform: 'translateZ(20px)' }}>
-            {Number(modelData.total_records || 0).toLocaleString('en-US')}
+            {totalRecords.toLocaleString('en-US')}
           </p>
           <p className="text-[11px] text-indigo-300 font-mono" style={{ transform: 'translateZ(10px)' }}>
-            {modelData.recent_24h_records !== undefined
-              ? `+${modelData.recent_24h_records} (24h) • +${modelData.recent_7d_records || 0} (7d)`
+            {hasRecentGrowth
+              ? `+${recent24h.toLocaleString('en-US')} (24h) • +${recent7d.toLocaleString('en-US')} (7d)`
               : '90-Day Historical Window'}
           </p>
         </TiltCard3D>
@@ -90,7 +99,7 @@ export default function RegressorModelCard({
             {formatTimestamp(modelData.last_trained_at)}
           </p>
           <p className="text-[11px] text-slate-400 font-mono" style={{ transform: 'translateZ(10px)' }}>
-            Split: {modelData.train_samples || 0} train / {modelData.test_samples || 0} test
+            Split: {trainSamples.toLocaleString('en-US')} train / {testSamples.toLocaleString('en-US')} test
           </p>
         </TiltCard3D>
       </div>

@@ -181,14 +181,18 @@ function ElevatedKrlRail() {
     }
   }, [tubeGeo, railGlowGeo])
 
+  const trainOffset = useMemo(() => new THREE.Vector3(0, 0.22, 0), [])
+  const lookTarget = useMemo(() => new THREE.Vector3(), [])
+
   useFrame(({ clock }) => {
     const group = trainRef.current
     if (!group) return
     const u = ((clock.getElapsedTime() * 0.06) % 1 + 1) % 1
     const pos = curve.getPointAt(u)
     const tangent = curve.getTangentAt(u)
-    group.position.copy(pos).add(new THREE.Vector3(0, 0.22, 0))
-    group.lookAt(pos.clone().add(tangent))
+    group.position.copy(pos).add(trainOffset)
+    lookTarget.copy(pos).add(tangent)
+    group.lookAt(lookTarget)
   })
 
   return (

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { toSafeNumber } from './formatters'
 
 const FEATURE_LABELS = {
   precipitation_mm: 'Precipitation (mm)',
@@ -50,6 +51,7 @@ export default function FeatureImportanceList({ importances, barGradient = 'from
 
   const entries = importances
     ? Object.entries(importances)
+        .map(([k, v]) => [k, toSafeNumber(v, 0)])
         .sort((a, b) => b[1] - a[1])
         .slice(0, 6)
     : []
@@ -66,7 +68,7 @@ export default function FeatureImportanceList({ importances, barGradient = 'from
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {entries.map(([key, weight], idx) => {
-          const pct = Math.max(0, Math.min(100, Number(weight) * 100))
+          const pct = Math.max(0, Math.min(100, toSafeNumber(weight, 0) * 100))
           const barWidth = inView ? Math.max(4, pct) : 0
           return (
             <div

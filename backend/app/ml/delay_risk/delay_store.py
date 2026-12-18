@@ -26,6 +26,8 @@ def sync_delay_from_traffic(new_rows: int = 96) -> pd.DataFrame:
     delay_df = ensure_delay_dataset(refresh=False)
     traffic_df = ensure_dataset_ready()
     tail_traffic = traffic_df.tail(max(1, new_rows)).reset_index(drop=True)
+    if len(tail_traffic) == 0:
+        return delay_df
 
     rng = np.random.default_rng()
     generated: List[Dict[str, Any]] = []

@@ -96,4 +96,6 @@ async def build_global_transit_routes(
             },
             "coordinates": w1 + r_coords[1:] + w2[1:],
         })
+    if not results:
+        return await build_fallback_transit_drive_route(orig_lat, orig_lng, dest_lat, dest_lng)
     return results

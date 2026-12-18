@@ -44,7 +44,7 @@ def train_delay_model(refresh_data: bool = True) -> Dict[str, Any]:
         X = df[DELAY_FEATURE_COLUMNS].copy()
         y = df[DELAY_TARGET_COLUMN].astype(int)
         X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=0.20, random_state=42, stratify=y
+            X, y, test_size=0.20, random_state=42, stratify=(y if y.nunique() > 1 else None)
         )
 
         model = RandomForestClassifier(
@@ -54,12 +54,13 @@ def train_delay_model(refresh_data: bool = True) -> Dict[str, Any]:
         model.fit(X_train, y_train)
 
         y_pred = model.predict(X_test)
-        y_prob = model.predict_proba(X_test)[:, 1]
+        proba_mat = model.predict_proba(X_test)
+        y_prob = proba_mat[:, 1] if proba_mat.shape[1] > 1 else proba_mat[:, 0]
         acc = float(accuracy_score(y_test, y_pred))
         acc_pct = round(acc * 100.0, 2)
         prec = round(float(precision_score(y_test, y_pred, zero_division=0)), 4)
         rec = round(float(recall_score(y_test, y_pred, zero_division=0)), 4)
-        roc_auc = round(float(roc_auc_score(y_test, y_prob)), 4)
+        roc_auc = round(float(roc_auc_score(y_test, y_prob)), 4) if y_test.nunique() > 1 else 0.5
 
         raw_imp = {col: round(float(imp), 4) for col, imp in zip(DELAY_FEATURE_COLUMNS, model.feature_importances_)}
         feature_importances = dict(sorted(raw_imp.items(), key=lambda x: x[1], reverse=True))
@@ -74,6 +75,8 @@ def train_delay_model(refresh_data: bool = True) -> Dict[str, Any]:
             "target": "is_late (predict_proba)",
             "last_trained_at": datetime.now(timezone.utc).isoformat(),
             "total_records": int(len(df)),
+            "recent_24h_records": 0,
+            "recent_7d_records": 0,
             "train_samples": int(len(X_train)),
             "test_samples": int(len(X_test)),
             "accuracy": round(acc, 4),

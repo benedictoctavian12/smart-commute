@@ -93,7 +93,7 @@ export default function CockpitBar({
                   </span>
                   <input
                     type="text"
-                    value={originText}
+                    value={originText ?? ''}
                     onChange={(e) => setOriginText(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && onSearchOrigin && onSearchOrigin()}
                     placeholder="Ketik alamat atau klik Pin Asal..."
@@ -141,7 +141,7 @@ export default function CockpitBar({
                   </span>
                   <input
                     type="text"
-                    value={destText}
+                    value={destText ?? ''}
                     onChange={(e) => setDestText(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && onSearchDest && onSearchDest()}
                     placeholder="Ketik alamat atau klik Pin Tujuan..."
@@ -226,7 +226,7 @@ export default function CockpitBar({
             </label>
             <input
               type="time"
-              value={departureTime}
+              value={departureTime ?? '07:30'}
               onChange={(e) => setDepartureTime(e.target.value)}
               className="w-full bg-slate-950/95 border border-slate-800 hover:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500 transition"
             />
@@ -238,7 +238,7 @@ export default function CockpitBar({
             </label>
             <input
               type="time"
-              value={targetArrivalTime}
+              value={targetArrivalTime ?? '09:00'}
               onChange={(e) => setTargetArrivalTime(e.target.value)}
               className="w-full bg-slate-950/95 border border-slate-800 hover:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500 transition"
             />

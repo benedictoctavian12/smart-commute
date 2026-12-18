@@ -1,3 +1,24 @@
+function isValidLatLng(lat, lng) {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  )
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /**
  * Mencari latitude dan longitude dari teks alamat secara global via Nominatim & Photon OSM
  */
@@ -11,7 +32,7 @@ export async function geocodeSearch(queryText) {
   if (coordMatch) {
     const lat = parseFloat(coordMatch[1])
     const lng = parseFloat(coordMatch[2])
-    if (!isNaN(lat) && !isNaN(lng)) {
+    if (isValidLatLng(lat, lng)) {
       return {
         lat,
         lng,
@@ -26,31 +47,34 @@ export async function geocodeSearch(queryText) {
       trimmed
     )}&limit=1`
 
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       headers: {
-        "Accept-Language": "id,en",
-        "User-Agent": "SmartCommuteDSS/2.0"
-      }
+        'Accept-Language': 'id,en',
+      },
     })
 
     if (res.ok) {
       const data = await res.json()
-      if (data && data.length > 0) {
-        return {
-          lat: parseFloat(data[0].lat),
-          lng: parseFloat(data[0].lon),
-          displayName: data[0].display_name
+      if (Array.isArray(data) && data.length > 0) {
+        const lat = parseFloat(data[0].lat)
+        const lng = parseFloat(data[0].lon)
+        if (isValidLatLng(lat, lng)) {
+          return {
+            lat,
+            lng,
+            displayName: data[0].display_name || trimmed
+          }
         }
       }
     }
-  } catch (err) {
-    console.warn("Nominatim geocoding fallback to Photon:", err)
+  } catch {
+    // Fallback to Photon
   }
 
   // 3. Fallback Pencarian Global: Photon Komoot OSM
   try {
     const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=1`
-    const res = await fetch(photonUrl)
+    const res = await fetchWithTimeout(photonUrl)
     if (res.ok) {
       const data = await res.json()
       const feats = data?.features || []
@@ -58,30 +82,24 @@ export async function geocodeSearch(queryText) {
         const coords = feats[0].geometry?.coordinates || []
         const props = feats[0].properties || {}
         if (coords.length >= 2) {
-          const labelParts = [props.name, props.city, props.country].filter(Boolean)
-          return {
-            lat: parseFloat(coords[1]),
-            lng: parseFloat(coords[0]),
-            displayName: labelParts.join(", ") || trimmed
+          const lat = parseFloat(coords[1])
+          const lng = parseFloat(coords[0])
+          if (isValidLatLng(lat, lng)) {
+            const labelParts = [props.name, props.city, props.country].filter(Boolean)
+            return {
+              lat,
+              lng,
+              displayName: labelParts.join(', ') || trimmed
+            }
           }
         }
       }
     }
-  } catch (err) {
-    console.error("Photon geocoding fetch error:", err)
+  } catch {
+    // Return null cleanly
   }
 
   return null
-}
-
-async function fetchWithTimeout(url, options = {}, timeoutMs = 3500) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
-  try {
-    return await fetch(url, { ...options, signal: controller.signal })
-  } finally {
-    clearTimeout(timer)
-  }
 }
 
 /**
@@ -89,7 +107,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 3500) {
  * Mengembalikan string alamat singkat atau null jika timeout/tidak ditemukan.
  */
 export async function reverseGeocode(lat, lng) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+  if (!isValidLatLng(lat, lng)) return null
 
   // 1. Nominatim Reverse Geocoding
   try {
@@ -99,9 +117,8 @@ export async function reverseGeocode(lat, lng) {
     const res = await fetchWithTimeout(url, {
       headers: {
         'Accept-Language': 'id,en',
-        'User-Agent': 'SmartCommuteDSS/2.0',
       },
-    })
+    }, 3500)
     if (res.ok) {
       const data = await res.json()
       const addr = data?.address || {}
@@ -126,7 +143,7 @@ export async function reverseGeocode(lat, lng) {
     const photonUrl = `https://photon.komoot.io/reverse?lat=${encodeURIComponent(
       lat
     )}&lon=${encodeURIComponent(lng)}`
-    const res = await fetchWithTimeout(photonUrl)
+    const res = await fetchWithTimeout(photonUrl, {}, 3500)
     if (res.ok) {
       const data = await res.json()
       const props = data?.features?.[0]?.properties

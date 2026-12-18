@@ -8,6 +8,7 @@ import {
   computeDssPenalty,
   formatDurationCompact,
   parsePm25,
+  safeNum,
 } from '../three/tradeOffUtils'
 
 function ModeBadgeIcon({ modeKey, className = 'w-6 h-6' }) {
@@ -31,7 +32,7 @@ export default function ResultsGrid({ results }) {
   if (orderedResults.length === 0) return null
 
   const formatDuration = (totalMinutes) => {
-    const rounded = Math.round(totalMinutes)
+    const rounded = Math.max(0, Math.round(safeNum(totalMinutes, 0)))
     if (rounded < 60) return `${rounded} menit`
     const hours = Math.floor(rounded / 60)
     const minutes = rounded % 60
@@ -43,18 +44,19 @@ export default function ResultsGrid({ results }) {
   const activeFocused = hoveredMode || lockedMode || winnerOption?.key || selectedOption?.key
   const visualFocus = hoveredMode || lockedMode
 
-  const maxDuration = Math.max(...orderedResults.map((o) => Number(o.duration_min) || 1), 1)
-  const maxCo2 = Math.max(...orderedResults.map((o) => Number(o.co2_grams) || 1), 1)
-  const maxPm25 = Math.max(...orderedResults.map((o) => parsePm25(o.aqi_risk) || 1), 1)
+  const maxDuration = Math.max(...orderedResults.map((o) => safeNum(o.duration_min, 0)), 1)
+  const maxCo2 = Math.max(...orderedResults.map((o) => safeNum(o.co2_grams, 0)), 1)
+  const maxPm25 = Math.max(...orderedResults.map((o) => parsePm25(o.aqi_risk)), 1)
 
-  const minDuration = Math.min(...orderedResults.map((o) => Number(o.duration_min) || 0))
-  const minLate = Math.min(...orderedResults.map((o) => Number(o.p_late) || 0))
-  const minCo2 = Math.min(...orderedResults.map((o) => Number(o.co2_grams) || 0))
-  const minPm25 = Math.min(...orderedResults.map((o) => parsePm25(o.aqi_risk) || 0))
+  const minDuration = Math.min(...orderedResults.map((o) => safeNum(o.duration_min, 0)))
+  const minLate = Math.min(...orderedResults.map((o) => safeNum(o.p_late, 0)))
+  const minCo2 = Math.min(...orderedResults.map((o) => safeNum(o.co2_grams, 0)))
+  const minPm25 = Math.min(...orderedResults.map((o) => parsePm25(o.aqi_risk)))
 
   const getLateBadge = (prob) => {
-    if (prob < 0.2) return 'text-emerald-300 bg-emerald-500/15 border-emerald-400/30'
-    if (prob < 0.5) return 'text-amber-300 bg-amber-500/15 border-amber-400/30'
+    const p = safeNum(prob, 0)
+    if (p < 0.2) return 'text-emerald-300 bg-emerald-500/15 border-emerald-400/30'
+    if (p < 0.5) return 'text-amber-300 bg-amber-500/15 border-amber-400/30'
     return 'text-rose-300 bg-rose-500/15 border-rose-400/30'
   }
 
@@ -119,38 +121,47 @@ export default function ResultsGrid({ results }) {
               {
                 title: 'Waktu Tempuh',
                 barColor: 'from-sky-500 to-cyan-300',
-                rows: orderedResults.map((opt) => ({
-                  key: opt.key,
-                  label: MODE_META[opt.key]?.short || opt.mode,
-                  pct: (Number(opt.duration_min || 0) / maxDuration) * 100,
-                  valueText: formatDurationCompact(opt.duration_min),
-                  isBest: Number(opt.duration_min) === minDuration,
-                })),
+                rows: orderedResults.map((opt) => {
+                  const dur = safeNum(opt.duration_min, 0)
+                  return {
+                    key: opt.key,
+                    label: MODE_META[opt.key]?.short || opt.mode || opt.key,
+                    pct: (dur / maxDuration) * 100,
+                    valueText: formatDurationCompact(dur),
+                    isBest: dur === minDuration,
+                  }
+                }),
               },
               {
                 title: 'Risiko Telat',
                 barColor: 'from-rose-500 to-amber-300',
-                rows: orderedResults.map((opt) => ({
-                  key: opt.key,
-                  label: MODE_META[opt.key]?.short || opt.mode,
-                  pct: Math.min(100, Number(opt.p_late || 0) * 100),
-                  valueText: `${Math.round(Number(opt.p_late || 0) * 100)}%`,
-                  isBest: Number(opt.p_late) === minLate,
-                })),
+                rows: orderedResults.map((opt) => {
+                  const pLate = safeNum(opt.p_late, 0)
+                  return {
+                    key: opt.key,
+                    label: MODE_META[opt.key]?.short || opt.mode || opt.key,
+                    pct: Math.min(100, pLate * 100),
+                    valueText: `${Math.round(pLate * 100)}%`,
+                    isBest: pLate === minLate,
+                  }
+                }),
               },
               {
                 title: 'Emisi CO₂',
                 barColor: 'from-amber-500 to-yellow-300',
-                rows: orderedResults.map((opt) => ({
-                  key: opt.key,
-                  label: MODE_META[opt.key]?.short || opt.mode,
-                  pct: (Number(opt.co2_grams || 0) / maxCo2) * 100,
-                  valueText:
-                    opt.co2_grams > 1000
-                      ? `${(opt.co2_grams / 1000).toFixed(1)} kg`
-                      : `${Math.round(opt.co2_grams)} g`,
-                  isBest: Number(opt.co2_grams) === minCo2,
-                })),
+                rows: orderedResults.map((opt) => {
+                  const co2 = safeNum(opt.co2_grams, 0)
+                  return {
+                    key: opt.key,
+                    label: MODE_META[opt.key]?.short || opt.mode || opt.key,
+                    pct: (co2 / maxCo2) * 100,
+                    valueText:
+                      co2 > 1000
+                        ? `${(co2 / 1000).toFixed(1)} kg`
+                        : `${Math.round(co2)} g`,
+                    isBest: co2 === minCo2,
+                  }
+                }),
               },
               {
                 title: 'Paparan PM2.5',
@@ -221,11 +232,15 @@ export default function ResultsGrid({ results }) {
           const isDimmed = Boolean(visualFocus && visualFocus !== opt.key)
           const isFlipped = Boolean(flippedMap[opt.key])
           const pm25Val = parsePm25(opt.aqi_risk)
+          const pLateVal = safeNum(opt.p_late, 0)
+          const co2Val = safeNum(opt.co2_grams, 0)
+          const durVal = safeNum(opt.duration_min, 0)
+          const selectedDurVal = safeNum(selectedOption?.duration_min, 0)
           const penalty = computeDssPenalty(opt)
-          const lateTerm = (Number(opt.p_late || 0) * 0.65).toFixed(3)
-          const co2Term = ((Number(opt.co2_grams || 0) / 1000) * 0.35).toFixed(3)
+          const lateTerm = (pLateVal * 0.65).toFixed(3)
+          const co2Term = ((co2Val / 1000) * 0.35).toFixed(3)
 
-          const timeDiff = Math.round(opt.duration_min - selectedOption.duration_min)
+          const timeDiff = Math.round(durVal - selectedDurVal)
           const diffLabel =
             opt.key === selectedOption.key
               ? 'Baseline Pilihan Anda'
@@ -317,19 +332,19 @@ export default function ResultsGrid({ results }) {
 
                       {/* Secondary Metrics Grid */}
                       <div className="grid grid-cols-3 gap-2">
-                        <div className={`p-2.5 rounded-xl border ${getLateBadge(opt.p_late)}`}>
+                        <div className={`p-2.5 rounded-xl border ${getLateBadge(pLateVal)}`}>
                           <p className="text-[10px] uppercase font-bold opacity-85">Telat</p>
                           <p className="text-base font-extrabold font-mono mt-0.5">
-                            {Math.round(opt.p_late * 100)}%
+                            {Math.round(pLateVal * 100)}%
                           </p>
                         </div>
 
                         <div className="p-2.5 rounded-xl border border-slate-800 bg-slate-950/80">
                           <p className="text-[10px] uppercase font-bold text-slate-400">CO₂</p>
                           <p className="text-sm font-extrabold text-amber-300 font-mono mt-1">
-                            {opt.co2_grams > 1000
-                              ? `${(opt.co2_grams / 1000).toFixed(1)}kg`
-                              : `${Math.round(opt.co2_grams)}g`}
+                            {co2Val > 1000
+                              ? `${(co2Val / 1000).toFixed(1)}kg`
+                              : `${Math.round(co2Val)}g`}
                           </p>
                         </div>
 
@@ -347,7 +362,7 @@ export default function ResultsGrid({ results }) {
                     {/* Footer Action */}
                     <div className="relative z-10 pt-3 mt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
                       <span className="text-[11px] text-slate-400 truncate max-w-[180px]">
-                        {opt.aqi_risk}
+                        {opt.aqi_risk || '-'}
                       </span>
                       <button
                         type="button"
@@ -387,7 +402,7 @@ export default function ResultsGrid({ results }) {
                       </div>
 
                       <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-800 text-xs text-slate-300 leading-relaxed">
-                        {opt.detail}
+                        {opt.detail || '-'}
                       </div>
 
                       <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1.5 font-mono text-[11px]">
@@ -406,7 +421,7 @@ export default function ResultsGrid({ results }) {
                       </div>
 
                       <div className="p-2.5 rounded-xl bg-violet-500/10 border border-violet-500/25 text-[11px] text-violet-200">
-                        <strong>Paparan Udara:</strong> {opt.aqi_risk}
+                        <strong>Paparan Udara:</strong> {opt.aqi_risk || '-'}
                       </div>
                     </div>
 

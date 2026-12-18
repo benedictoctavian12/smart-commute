@@ -36,14 +36,18 @@ export default function SystemStatusBar() {
 
   const isHealthy = health?.status === 'healthy'
   const accValue = mlStatus?.accuracy_pct ?? mlStatus?.accuracy_percentage
+  const hasValidAcc = accValue != null && Number.isFinite(Number(accValue))
   const mlBadgeText =
-    mlStatus && accValue !== undefined
+    mlStatus && hasValidAcc
       ? `ML Engine: Active • Acc: ${Number(accValue).toFixed(1)}%`
       : 'ML Engine: Standby'
 
+  const uptimeSec = Number.isFinite(Number(health?.uptime_seconds))
+    ? Math.max(0, Math.floor(Number(health.uptime_seconds)))
+    : 0
   const healthLabel = health
     ? isHealthy
-      ? `API HEALTHY • 3/3 MODELS • UP ${Math.floor(health.uptime_seconds || 0)}s`
+      ? `API HEALTHY • 3/3 MODELS • UP ${uptimeSec}s`
       : 'API DEGRADED • CHECK MODELS'
     : 'SYSTEM READY • SMART COMMUTE OS'
 

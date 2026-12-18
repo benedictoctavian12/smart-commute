@@ -44,6 +44,8 @@ async def resolve_rail_corridor(
     top_pairs: List[Tuple[Dict[str, Any], Dict[str, Any]]],
 ) -> List[Tuple[Dict[str, Any], Dict[str, Any], Dict[str, Any]]]:
     """Probe real rail connections via BRouter with trekking and straight-line fallbacks."""
+    if not top_pairs:
+        return []
     rail_tasks = [
         fetch_brouter(so["lat"], so["lng"], sd["lat"], sd["lng"], profile="rail", timeout=8.0)
         for so, sd in top_pairs

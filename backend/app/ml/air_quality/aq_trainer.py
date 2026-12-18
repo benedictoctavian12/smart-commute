@@ -19,7 +19,7 @@ from app.ml.air_quality.aq_fetcher import (
     AQ_TARGET_COLUMN,
     ensure_aq_dataset,
 )
-from app.ml.air_quality.aq_store import refresh_aq_daily_data
+from app.ml.air_quality.aq_store import get_aq_dataset_counts, refresh_aq_daily_data
 from app.ml.storage import get_artifacts_dir, resolve_artifact_write_path, resolve_data_read_path
 
 AQ_MODEL_FILENAME = "air_quality_model.joblib"
@@ -65,6 +65,7 @@ def train_air_quality_model(refresh_data: bool = True) -> Dict[str, Any]:
 
         raw_imp = {col: round(float(imp), 4) for col, imp in zip(AQ_FEATURE_COLUMNS, model.feature_importances_)}
         feature_importances = dict(sorted(raw_imp.items(), key=lambda x: x[1], reverse=True))
+        counts = get_aq_dataset_counts(df)
 
         metadata: Dict[str, Any] = {
             "status": "active",
@@ -75,7 +76,9 @@ def train_air_quality_model(refresh_data: bool = True) -> Dict[str, Any]:
             "artifact": AQ_MODEL_FILENAME,
             "target": "pm2_5 (µg/m³)",
             "last_trained_at": datetime.now(timezone.utc).isoformat(),
-            "total_records": int(len(df)),
+            "total_records": int(counts["total_records"]),
+            "recent_24h_records": int(counts["recent_24h_records"]),
+            "recent_7d_records": int(counts["recent_7d_records"]),
             "train_samples": int(len(X_train)),
             "test_samples": int(len(X_test)),
             "r2_score": round(r2, 4),

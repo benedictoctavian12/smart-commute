@@ -1,21 +1,18 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 
 export default function GlassyLoader({ isVisible, message = "Memuat Sistem Navigasi..." }) {
-  const [shouldRender, setShouldRender] = useState(isVisible)
+  const [hasExited, setHasExited] = useState(!isVisible)
 
   useEffect(() => {
-    if (isVisible) {
-      setShouldRender(true)
-    } else {
-      // Beri waktu 500ms agar animasi fade-out selesai sebelum dicopot dari DOM
-      const timer = setTimeout(() => {
-        setShouldRender(false)
-      }, 500)
-      return () => clearTimeout(timer)
-    }
+    if (isVisible) return undefined
+    // Beri waktu 500ms agar animasi fade-out selesai sebelum dicopot dari DOM
+    const timer = setTimeout(() => {
+      setHasExited(true)
+    }, 500)
+    return () => clearTimeout(timer)
   }, [isVisible])
 
-  if (!shouldRender) return null
+  if (!isVisible && hasExited) return null
 
   return (
     <div

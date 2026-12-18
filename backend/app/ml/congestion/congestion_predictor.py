@@ -62,6 +62,8 @@ def get_congestion_status() -> Dict[str, Any]:
     counts = get_dataset_counts()
     if counts["total_records"] > 0:
         meta.update(counts)
+    meta["recent_24h_records"] = int(max(0, meta.get("recent_24h_records") or 0))
+    meta["recent_7d_records"] = int(max(0, meta.get("recent_7d_records") or 0))
     return meta
 
 

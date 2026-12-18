@@ -38,7 +38,7 @@ export default function RoutePills({
                   isSelected ? 'bg-slate-950 text-sky-400 font-bold' : 'bg-slate-800 text-slate-400'
                 }`}
               >
-                {r.duration_minutes}m
+                {r.duration_minutes ?? 0}m
               </span>
             </button>
 
@@ -50,11 +50,11 @@ export default function RoutePills({
                 </div>
                 <div className="flex justify-between text-slate-300 text-[10px] pt-0.5">
                   <span>Jarak Total:</span>
-                  <strong className="text-white font-mono">{r.distance_km} km</strong>
+                  <strong className="text-white font-mono">{r.distance_km ?? 0} km</strong>
                 </div>
                 <div className="flex justify-between text-slate-300 text-[10px] pt-0.5">
                   <span>Estimasi:</span>
-                  <strong className="text-emerald-400 font-mono">&plusmn;{r.duration_minutes} menit</strong>
+                  <strong className="text-emerald-400 font-mono">&plusmn;{r.duration_minutes ?? 0} menit</strong>
                 </div>
                 {seg && (
                   <>

@@ -2,15 +2,21 @@ import { Clock, Database, ShieldCheck, Target } from 'lucide-react'
 import ScrollReveal from '../../three/ScrollReveal'
 import TiltCard3D from '../../three/TiltCard3D'
 import FeatureImportanceList from './FeatureImportanceList'
-import { formatTimestamp } from './formatters'
+import { formatFixedMetric, formatSafeInt, formatTimestamp, toSafeNumber } from './formatters'
 
 export default function ClassifierModelCard({ title, badgeText, modelData }) {
   if (!modelData) return null
 
-  const accuracyPct = modelData.accuracy_pct ?? (Number(modelData.accuracy || 0) * 100)
-  const precisionPct = Number(modelData.precision || 0) * 100
-  const recallPct = Number(modelData.recall || 0) * 100
-  const rocAuc = Number(modelData.roc_auc || 0)
+  const accuracyPct = toSafeNumber(
+    modelData.accuracy_pct ?? (toSafeNumber(modelData.accuracy, 0) * 100),
+    0
+  )
+  const precisionPct = toSafeNumber(modelData.precision, 0) * 100
+  const recallPct = toSafeNumber(modelData.recall, 0) * 100
+  const rocAuc = toSafeNumber(modelData.roc_auc, 0)
+  const totalRecords = formatSafeInt(modelData.total_records ?? modelData.dataset_size, 0)
+  const trainSamples = formatSafeInt(modelData.train_samples, 0)
+  const testSamples = formatSafeInt(modelData.test_samples, 0)
 
   return (
     <ScrollReveal>
@@ -29,7 +35,7 @@ export default function ClassifierModelCard({ title, badgeText, modelData }) {
           </div>
           <h4 className="text-lg font-bold text-white mt-1">{title}</h4>
           <p className="text-xs text-slate-400">
-            Algorithm: <span className="text-slate-200 font-semibold">{modelData.model_type}</span> (Calibrated <code className="text-amber-300">predict_proba</code>, 80/20 Split)
+            Algorithm: <span className="text-slate-200 font-semibold">{modelData.model_type || 'ML Classifier'}</span> (Calibrated <code className="text-amber-300">predict_proba</code>, 80/20 Split)
           </p>
         </div>
       </div>
@@ -40,8 +46,8 @@ export default function ClassifierModelCard({ title, badgeText, modelData }) {
             <span>Accuracy &amp; ROC-AUC</span>
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
           </div>
-          <p className="text-2xl font-black text-emerald-400 font-mono" style={{ transform: 'translateZ(20px)' }}>{Number(accuracyPct).toFixed(2)}%</p>
-          <p className="text-[11px] text-amber-300 font-mono" style={{ transform: 'translateZ(10px)' }}>ROC-AUC: {rocAuc.toFixed(4)}</p>
+          <p className="text-2xl font-black text-emerald-400 font-mono" style={{ transform: 'translateZ(20px)' }}>{formatFixedMetric(accuracyPct, 2)}%</p>
+          <p className="text-[11px] text-amber-300 font-mono" style={{ transform: 'translateZ(10px)' }}>ROC-AUC: {formatFixedMetric(rocAuc, 4)}</p>
         </TiltCard3D>
 
         <TiltCard3D maxTilt={6} glowColor="rgba(251, 191, 36, 0.2)" className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-1">
@@ -50,10 +56,10 @@ export default function ClassifierModelCard({ title, badgeText, modelData }) {
             <Target className="w-3.5 h-3.5 text-amber-400" />
           </div>
           <p className="text-base font-bold text-white font-mono" style={{ transform: 'translateZ(18px)' }}>
-            Precision: {precisionPct.toFixed(2)}%
+            Precision: {formatFixedMetric(precisionPct, 2)}%
           </p>
           <p className="text-xs text-sky-300 font-mono" style={{ transform: 'translateZ(12px)' }}>
-            Recall: {recallPct.toFixed(2)}%
+            Recall: {formatFixedMetric(recallPct, 2)}%
           </p>
         </TiltCard3D>
 
@@ -63,7 +69,7 @@ export default function ClassifierModelCard({ title, badgeText, modelData }) {
             <Database className="w-3.5 h-3.5 text-indigo-400" />
           </div>
           <p className="text-2xl font-black text-white font-mono" style={{ transform: 'translateZ(20px)' }}>
-            {Number(modelData.total_records || 0).toLocaleString('en-US')}
+            {totalRecords.toLocaleString('en-US')}
           </p>
           <p className="text-[11px] text-indigo-300 font-mono" style={{ transform: 'translateZ(10px)' }}>Binary Late Classification</p>
         </TiltCard3D>
@@ -77,7 +83,7 @@ export default function ClassifierModelCard({ title, badgeText, modelData }) {
             {formatTimestamp(modelData.last_trained_at)}
           </p>
           <p className="text-[11px] text-slate-400 font-mono" style={{ transform: 'translateZ(10px)' }}>
-            Split: {modelData.train_samples || 0} train / {modelData.test_samples || 0} test
+            Split: {trainSamples.toLocaleString('en-US')} train / {testSamples.toLocaleString('en-US')} test
           </p>
         </TiltCard3D>
       </div>

@@ -55,6 +55,8 @@ def refresh_daily_weather_data(lat: float = settings.DEFAULT_DEST_LAT, lng: floa
     df = ensure_dataset_ready()
     recent = fetch_open_meteo_historical_weather(lat=lat, lng=lng, past_days=2)
     tail = recent[-24:] if len(recent) >= 24 else recent
+    if not tail:
+        return df
     rng, now = np.random.default_rng(), datetime.now(timezone.utc)
     new_rows = [build_record_from_weather(tail[i % len(tail)], rng, now - timedelta(minutes=int((96 - i) * 15)), i % 4, 0.18, "daily_weather_sync", 0.035) for i in range(96)]
     updated = pd.concat([df, pd.DataFrame(new_rows, columns=DATASET_COLUMNS)], ignore_index=True).iloc[-MAX_DATASET_ROWS:].reset_index(drop=True)

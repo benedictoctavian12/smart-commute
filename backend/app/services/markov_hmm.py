@@ -6,10 +6,22 @@ from app.ml.congestion.bpr_simulator import is_rush_hour_flag
 from app.ml.congestion.congestion_predictor import get_congestion_status, predict_congestion_multiplier
 
 
+def parse_hhmm(time_str: Optional[str], default_hour: int = 7, default_minute: int = 30) -> Tuple[int, int]:
+    """Safely parse HH:MM string into clamped (hours, minutes)."""
+    try:
+        parts = str(time_str or "").strip().split(":")
+        if len(parts) < 2:
+            raise ValueError("Missing colon separator")
+        hours = max(0, min(23, int(parts[0])))
+        minutes = max(0, min(59, int(parts[1])))
+        return hours, minutes
+    except Exception:
+        return default_hour, default_minute
+
+
 def parse_time_and_day(time_str: str, day_type: str) -> Tuple[int, int, int, int, int]:
     """Parse HH:MM time string and day_type into (hours, minutes, dow, is_weekend, is_rush)."""
-    hours, minutes = map(int, time_str.split(":"))
-    hours = max(0, min(23, hours))
+    hours, minutes = parse_hhmm(time_str, default_hour=7, default_minute=30)
     if day_type in ("holiday", "weekend"):
         dow, is_weekend = (6 if day_type == "holiday" else 5), 1
     else:
@@ -25,7 +37,9 @@ def get_traffic_multiplier(
     """Compute ML-predicted traffic congestion multiplier and human-readable flow description."""
     hours, _, dow, is_weekend, is_rush = parse_time_and_day(time_str, day_type)
     w = weather or {}
-    temp_c, precip_mm, wind_kmh = float(w.get("temp", 28.0)), float(w.get("precipitation", 0.0)), float(w.get("wind_speed", 12.0))
+    temp_c = float(w.get("temp") if w.get("temp") is not None else 28.0)
+    precip_mm = float(w.get("precipitation") if w.get("precipitation") is not None else 0.0)
+    wind_kmh = float(w.get("wind_speed") if w.get("wind_speed") is not None else 12.0)
     mult = predict_congestion_multiplier(
         hour_of_day=hours, day_of_week=dow, distance_km=dist_km,
         free_flow_duration_sec=max(60.0, float(base_min) * 60.0), route_type=route_type,
@@ -48,10 +62,12 @@ def get_traffic_multiplier(
     return round(mult, 3), desc
 
 
-def compute_markov_hmm_state(traffic_mult: float, weather: dict, is_rush: bool) -> Dict[str, Any]:
+def compute_markov_hmm_state(traffic_mult: float, weather: Optional[dict], is_rush: bool) -> Dict[str, Any]:
     """Modulate 3-state Markov Chain transition matrix A, stationary pi, and HMM emissions B."""
+    w = weather or {}
     c_score = max(0.0, min(1.0, (float(traffic_mult) - 1.0) / 1.45))
-    precip = max(0.0, float(weather.get("precipitation", 0.0)))
+    raw_precip = w.get("precipitation")
+    precip = max(0.0, float(raw_precip if raw_precip is not None else 0.0))
     r_score = min(1.0, precip / 10.0)
     p = min(0.95, max(0.05, 0.75 * c_score + 0.25 * r_score))
 

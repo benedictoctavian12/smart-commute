@@ -14,6 +14,14 @@ export function useCommuteSimulator() {
   const [pickingTarget, setPickingTarget] = useState(null) // null | 'origin' | 'destination'
   const [resolvingPin, setResolvingPin] = useState(null) // null | 'origin' | 'destination'
   const geocodeSeqRef = useRef({ origin: 0, destination: 0 })
+  const isMountedRef = useRef(true)
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
 
   // Opsi rute dinamis (OSRM / Rail)
   const [routesPreview, setRoutesPreview] = useState([])
@@ -45,7 +53,9 @@ export function useCommuteSimulator() {
         }
       })
       .catch((err) => {
-        console.error('Gagal memuat rute:', err)
+        if (isMounted) {
+          console.error('Gagal memuat rute:', err)
+        }
       })
 
     return () => {
@@ -55,7 +65,12 @@ export function useCommuteSimulator() {
 
   const handleSearchOrigin = async () => {
     setErrorMsg(null)
+    if (!originText || !originText.trim()) {
+      setErrorMsg('Silakan masukkan alamat asal terlebih dahulu.')
+      return
+    }
     const res = await geocodeSearch(originText)
+    if (!isMountedRef.current) return
     if (res) {
       setOriginCoords([res.lat, res.lng])
       setActiveFocus([res.lat, res.lng])
@@ -66,7 +81,12 @@ export function useCommuteSimulator() {
 
   const handleSearchDest = async () => {
     setErrorMsg(null)
+    if (!destText || !destText.trim()) {
+      setErrorMsg('Silakan masukkan alamat tujuan terlebih dahulu.')
+      return
+    }
     const res = await geocodeSearch(destText)
+    if (!isMountedRef.current) return
     if (res) {
       setDestCoords([res.lat, res.lng])
       setActiveFocus([res.lat, res.lng])
@@ -109,7 +129,7 @@ export function useCommuteSimulator() {
 
     try {
       const address = await reverseGeocode(lat, lng)
-      if (address && geocodeSeqRef.current[target] === seq) {
+      if (isMountedRef.current && address && geocodeSeqRef.current[target] === seq) {
         if (target === 'origin') {
           setOriginText(address)
         } else {
@@ -117,7 +137,7 @@ export function useCommuteSimulator() {
         }
       }
     } finally {
-      if (geocodeSeqRef.current[target] === seq) {
+      if (isMountedRef.current && geocodeSeqRef.current[target] === seq) {
         setResolvingPin((prev) => (prev === target ? null : prev))
       }
     }
@@ -161,7 +181,7 @@ export function useCommuteSimulator() {
         selectedRoute: activeRoute,
       })
 
-      if (data) {
+      if (isMountedRef.current && data) {
         setSummary(data.summary)
         setResults(data.options)
         if (data.routes_preview && data.routes_preview.length > 0) {
@@ -170,9 +190,13 @@ export function useCommuteSimulator() {
       }
     } catch (err) {
       console.error('Gagal eksekusi analisis:', err)
-      setErrorMsg(err.message || 'Gagal menghubungkan ke backend analisis.')
+      if (isMountedRef.current) {
+        setErrorMsg(err.message || 'Gagal menghubungkan ke backend analisis.')
+      }
     } finally {
-      setLoading(false)
+      if (isMountedRef.current) {
+        setLoading(false)
+      }
     }
   }
 

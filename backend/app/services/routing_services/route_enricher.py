@@ -35,10 +35,11 @@ def apply_ml_eta_to_routes(
     if not routes:
         return routes
 
-    temp_c = float(weather.get("temp", 28.0))
-    precip_mm = float(weather.get("precipitation", 0.0))
-    wind_kmh = float(weather.get("wind_speed", 12.0))
-    w_code = int(weather.get("weather_code", 1))
+    w = weather or {}
+    temp_c = float(w.get("temp") if w.get("temp") is not None else 28.0)
+    precip_mm = max(0.0, float(w.get("precipitation") if w.get("precipitation") is not None else 0.0))
+    wind_kmh = max(0.0, float(w.get("wind_speed") if w.get("wind_speed") is not None else 12.0))
+    w_code = int(w.get("weather_code") if w.get("weather_code") is not None else 1)
 
     for idx, route in enumerate(routes):
         dist_km = max(0.2, float(route.get("distance_km") or 1.0))

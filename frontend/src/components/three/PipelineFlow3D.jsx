@@ -243,19 +243,19 @@ export default function PipelineFlow3D({ mlStatus }) {
             <div className="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800">
               <span className="block text-[10px] text-slate-400">Congestion RF</span>
               <strong className="text-sky-300">
-                {congestionAcc !== undefined ? `${Number(congestionAcc).toFixed(2)}%` : '98.40%'}
+                {congestionAcc != null && Number.isFinite(Number(congestionAcc)) ? `${Number(congestionAcc).toFixed(2)}%` : '98.40%'}
               </strong>
             </div>
             <div className="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800">
               <span className="block text-[10px] text-slate-400">AQ PM2.5</span>
               <strong className="text-teal-300">
-                {aqAcc !== undefined ? `${Number(aqAcc).toFixed(2)}%` : '99.57%'}
+                {aqAcc != null && Number.isFinite(Number(aqAcc)) ? `${Number(aqAcc).toFixed(2)}%` : '99.57%'}
               </strong>
             </div>
             <div className="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800">
               <span className="block text-[10px] text-slate-400">Delay Clf</span>
               <strong className="text-amber-300">
-                {delayAcc !== undefined ? `${Number(delayAcc).toFixed(2)}%` : '97.64%'}
+                {delayAcc != null && Number.isFinite(Number(delayAcc)) ? `${Number(delayAcc).toFixed(2)}%` : '97.64%'}
               </strong>
             </div>
           </div>

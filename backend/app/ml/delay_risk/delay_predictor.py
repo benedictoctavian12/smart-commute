@@ -64,6 +64,8 @@ def get_delay_status() -> Dict[str, Any]:
                 meta["total_records"] = int(len(pd.read_csv(dataset_path)))
         except Exception:
             pass
+    meta["recent_24h_records"] = int(max(0, meta.get("recent_24h_records") or 0))
+    meta["recent_7d_records"] = int(max(0, meta.get("recent_7d_records") or 0))
     return meta
 
 

@@ -6,6 +6,7 @@ from typing import Dict
 
 from fastapi import APIRouter
 
+from app.core.logging_config import get_logger
 from app.ml.air_quality import aq_predictor
 from app.ml.air_quality.aq_fetcher import AQ_DATASET_FILENAME
 from app.ml.air_quality.aq_trainer import AQ_MODEL_FILENAME
@@ -20,6 +21,7 @@ from app.ml.storage import resolve_artifact_read_path, resolve_data_read_path
 from app.schemas.health_schema import HealthCheckResponse
 
 router = APIRouter(prefix="/api", tags=["Health Check"])
+logger = get_logger(__name__)
 SERVER_START_TIME = time.time()
 
 
@@ -33,7 +35,10 @@ def _inspect_system_health() -> HealthCheckResponse:
         or aq_predictor._aq_model is None
         or delay_predictor._delay_model is None
     ):
-        initialize_ml_engine()
+        try:
+            initialize_ml_engine()
+        except Exception as exc:
+            logger.warning("Health check ML engine initialization degraded: %s", exc)
 
     models_loaded: Dict[str, bool] = {
         "commute_model": congestion_predictor._model is not None and _is_non_empty_file(resolve_artifact_read_path(MODEL_FILENAME)),

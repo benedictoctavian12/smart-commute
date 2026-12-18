@@ -14,10 +14,34 @@ from app.ml.air_quality.aq_fetcher import (
 )
 from app.ml.congestion.bpr_simulator import is_rush_hour_flag
 from app.ml.congestion.weather_fetcher import fetch_open_meteo_historical_weather
-from app.ml.storage import resolve_data_write_path
+from app.ml.storage import resolve_data_read_path, resolve_data_write_path
 
 logger = get_logger(__name__)
 MAX_AQ_ROWS = 50000
+
+
+def get_aq_dataset_counts(df: Optional[pd.DataFrame] = None) -> Dict[str, int]:
+    """Compute total, last-24h, and last-7d record counts from air_quality_dataset.csv."""
+    try:
+        read_path = resolve_data_read_path(AQ_DATASET_FILENAME)
+        if df is None and read_path.exists():
+            with AQ_LOCK:
+                df = pd.read_csv(read_path)
+        if df is None or len(df) == 0 or "timestamp" not in df.columns:
+            return {
+                "total_records": 0 if df is None else int(len(df)),
+                "recent_24h_records": 0,
+                "recent_7d_records": 0,
+            }
+        ts = pd.to_datetime(df["timestamp"], utc=True, errors="coerce")
+        now = pd.Timestamp.now(tz="UTC")
+        return {
+            "total_records": int(len(df)),
+            "recent_24h_records": int(max(0, (ts >= (now - pd.Timedelta(hours=24))).sum())),
+            "recent_7d_records": int(max(0, (ts >= (now - pd.Timedelta(days=7))).sum())),
+        }
+    except Exception:
+        return {"total_records": 0, "recent_24h_records": 0, "recent_7d_records": 0}
 
 
 def _fetch_corridor_bundle(corridor: tuple) -> tuple:
@@ -37,9 +61,12 @@ def refresh_aq_daily_data(new_rows: int = 96) -> pd.DataFrame:
         bundles = list(ex.map(_fetch_corridor_bundle, JABODETABEK_CORRIDORS))
 
     rng, now = np.random.default_rng(), datetime.now(timezone.utc)
+    valid_bundles = [(w_tail, aq_map) for w_tail, aq_map in bundles if w_tail]
+    if not valid_bundles:
+        return df
     rows: List[Dict[str, Any]] = []
     for i in range(new_rows):
-        w_tail, aq_map = bundles[i % len(bundles)]
+        w_tail, aq_map = valid_bundles[i % len(valid_bundles)]
         w_idx = i % len(w_tail)
         ts_str = (now - timedelta(minutes=int((new_rows - i) * 15))).isoformat()
         rows.append(build_aq_row(w_tail[w_idx], aq_map.get(w_idx), rng, i, ts_override=ts_str))

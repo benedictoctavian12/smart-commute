@@ -31,19 +31,27 @@ export const METRIC_CONFIG = [
   { key: 'pm25', label: 'Paparan PM2.5', short: 'PM2.5', color: '#a78bfa', dx: 1.11 },
 ]
 
+export function safeNum(value, fallback = 0) {
+  if (value === null || value === undefined || value === '') return fallback
+  const n = Number(value)
+  return Number.isFinite(n) ? n : fallback
+}
+
 export function parsePm25(aqiRisk) {
   if (!aqiRisk) return 0
   const match = String(aqiRisk).match(/\(([\d.]+)\s*µg\/m³/i)
-  return match ? parseFloat(match[1]) : 0
+  return match ? safeNum(parseFloat(match[1]), 0) : 0
 }
 
 export function computeDssPenalty(opt) {
   if (!opt) return 0
-  return Number((Number(opt.p_late || 0) * 0.65 + (Number(opt.co2_grams || 0) / 1000) * 0.35).toFixed(3))
+  const pLate = safeNum(opt.p_late, 0)
+  const co2 = safeNum(opt.co2_grams, 0)
+  return Number((pLate * 0.65 + (co2 / 1000) * 0.35).toFixed(3))
 }
 
 export function formatDurationCompact(totalMinutes) {
-  const rounded = Math.round(totalMinutes || 0)
+  const rounded = Math.max(0, Math.round(safeNum(totalMinutes, 0)))
   if (rounded < 60) return `${rounded} mnt`
   const h = Math.floor(rounded / 60)
   const m = rounded % 60

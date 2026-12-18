@@ -25,6 +25,23 @@ export default function TelemetryBanner({ summary }) {
     mlTelemetry?.model_accuracy_pct ??
     mlStatus?.accuracy_pct ??
     mlStatus?.accuracy_percentage
+  const hasAccuracy = accuracyPct != null && Number.isFinite(Number(accuracyPct))
+  const congestionMult = Number.isFinite(Number(mlTelemetry?.congestion_multiplier))
+    ? Number(mlTelemetry.congestion_multiplier)
+    : 1.0
+  const hiddenStateRisk = Number.isFinite(Number(mlTelemetry?.hidden_state_risk))
+    ? Number(mlTelemetry.hidden_state_risk)
+    : 0
+  const distanceKm = Number.isFinite(Number(summary.distance_km))
+    ? Number(summary.distance_km)
+    : 0
+  const weatherCondition = summary.weather_live?.condition || 'Data Cuaca Standar'
+  const weatherTemp = Number.isFinite(Number(summary.weather_live?.temp))
+    ? Number(summary.weather_live.temp)
+    : 28
+  const savedMinutes = Number.isFinite(Number(summary.optimal_window?.saved_minutes))
+    ? Math.max(0, Math.round(Number(summary.optimal_window.saved_minutes)))
+    : 0
   const isMacet = String(summary.traffic_status || '').includes('Macet')
 
   return (
@@ -37,18 +54,18 @@ export default function TelemetryBanner({ summary }) {
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
           </span>
           <span className="font-semibold">
-            ML Engine: Active{accuracyPct !== undefined ? ` • Acc: ${Number(accuracyPct).toFixed(1)}%` : ''}
+            ML Engine: Active{hasAccuracy ? ` • Acc: ${Number(accuracyPct).toFixed(1)}%` : ''}
           </span>
         </div>
         {mlTelemetry && (
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
             <span className="px-2 py-0.5 rounded-md bg-slate-900/90 border border-slate-800">
               Multiplier:{' '}
-              <strong className="text-sky-400">{Number(mlTelemetry.congestion_multiplier).toFixed(2)}x</strong>
+              <strong className="text-sky-400">{congestionMult.toFixed(2)}x</strong>
             </span>
             <span className="px-2 py-0.5 rounded-md bg-slate-900/90 border border-slate-800">
               HMM Delay Risk:{' '}
-              <strong className="text-amber-400">{Math.round(Number(mlTelemetry.hidden_state_risk) * 100)}%</strong>
+              <strong className="text-amber-400">{Math.round(hiddenStateRisk * 100)}%</strong>
             </span>
           </div>
         )}
@@ -62,7 +79,7 @@ export default function TelemetryBanner({ summary }) {
             <Route className="w-4 h-4 text-sky-400" />
           </div>
           <p className="text-2xl font-black text-white mt-2 font-mono">
-            {summary.distance_km} <span className="text-sm font-normal text-slate-400">km</span>
+            {distanceKm} <span className="text-sm font-normal text-slate-400">km</span>
           </p>
           <p className="text-[11px] text-sky-300/80 font-mono mt-1">
             Spasial Koridor Terukur
@@ -75,10 +92,10 @@ export default function TelemetryBanner({ summary }) {
             <Clock className="w-4 h-4 text-indigo-400" />
           </div>
           <p className="text-2xl font-black text-sky-300 mt-2 font-mono">
-            {summary.planned_departure}
+            {summary.planned_departure || '--:--'}
           </p>
           <span className="inline-block text-[11px] text-slate-400 mt-1">
-            {summary.day_status}
+            {summary.day_status || 'Hari Kerja'}
           </span>
         </div>
 
@@ -88,10 +105,10 @@ export default function TelemetryBanner({ summary }) {
             <CloudSun className="w-4 h-4 text-amber-400" />
           </div>
           <p className="text-lg font-extrabold text-amber-300 mt-2 leading-snug">
-            {summary.weather_live.condition}
+            {weatherCondition}
           </p>
           <p className="text-xs font-mono text-slate-300 mt-1">
-            Suhu {summary.weather_live.temp}°C • Open-Meteo
+            Suhu {weatherTemp}°C • Open-Meteo
           </p>
         </div>
 
@@ -111,7 +128,7 @@ export default function TelemetryBanner({ summary }) {
               isMacet ? 'text-rose-300' : 'text-emerald-300'
             }`}
           >
-            {summary.traffic_factor_desc}
+            {summary.traffic_factor_desc || 'Normal'}
           </p>
           <span
             className={`inline-flex items-center gap-1.5 text-[10px] font-mono mt-1.5 ${
@@ -119,7 +136,7 @@ export default function TelemetryBanner({ summary }) {
             }`}
           >
             <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${isMacet ? 'bg-rose-400' : 'bg-emerald-400'}`} />
-            {summary.traffic_status}
+            {summary.traffic_status || 'Terpantau'}
           </span>
         </div>
       </div>
@@ -133,12 +150,12 @@ export default function TelemetryBanner({ summary }) {
             </div>
             <div>
               <h4 className="text-sm font-bold text-sky-200">Rekomendasi Waktu Keberangkatan Pintar</h4>
-              <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">{summary.optimal_window.advice}</p>
+              <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">{summary.optimal_window.advice || '-'}</p>
             </div>
           </div>
-          {summary.optimal_window.saved_minutes > 0 && (
+          {savedMinutes > 0 && (
             <span className="px-3.5 py-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 rounded-xl text-xs font-bold font-mono whitespace-nowrap shadow-sm">
-              Hemat ~{summary.optimal_window.saved_minutes} Menit
+              Hemat ~{savedMinutes} Menit
             </span>
           )}
         </div>

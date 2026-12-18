@@ -7,14 +7,15 @@ import joblib
 import pandas as pd
 
 from app.core.logging_config import get_logger
-from app.ml.air_quality.aq_fetcher import AQ_DATASET_FILENAME, AQ_FEATURE_COLUMNS, AQ_LOCK
+from app.ml.air_quality.aq_fetcher import AQ_FEATURE_COLUMNS
+from app.ml.air_quality.aq_store import get_aq_dataset_counts
 from app.ml.air_quality.aq_trainer import (
     AQ_METADATA_FILENAME,
     AQ_MODEL_FILENAME,
     train_air_quality_model,
 )
 from app.ml.congestion.bpr_simulator import is_rush_hour_flag
-from app.ml.storage import resolve_artifact_read_path, resolve_data_read_path
+from app.ml.storage import resolve_artifact_read_path
 
 logger = get_logger(__name__)
 
@@ -49,7 +50,7 @@ def initialize_air_quality_model() -> Dict[str, Any]:
 
 
 def get_air_quality_status() -> Dict[str, Any]:
-    """Return air quality model evaluation metadata merged with live CSV count."""
+    """Return air quality model evaluation metadata merged with live CSV counts."""
     meta = initialize_air_quality_model()
     meta_path = resolve_artifact_read_path(AQ_METADATA_FILENAME)
     if meta_path.exists():
@@ -58,13 +59,11 @@ def get_air_quality_status() -> Dict[str, Any]:
                 meta = json.load(f)
         except Exception:
             pass
-    dataset_path = resolve_data_read_path(AQ_DATASET_FILENAME)
-    if dataset_path.exists():
-        try:
-            with AQ_LOCK:
-                meta["total_records"] = int(len(pd.read_csv(dataset_path)))
-        except Exception:
-            pass
+    counts = get_aq_dataset_counts()
+    if counts["total_records"] > 0:
+        meta.update(counts)
+    meta["recent_24h_records"] = int(max(0, meta.get("recent_24h_records") or 0))
+    meta["recent_7d_records"] = int(max(0, meta.get("recent_7d_records") or 0))
     return meta
 
 

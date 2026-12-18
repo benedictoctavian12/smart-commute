@@ -1,26 +1,40 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Activity, Cpu, RefreshCw, Sparkles } from 'lucide-react'
 import { fetchMlStatus, triggerMlRetrain } from '../../api/commuteApi'
 import TiltCard3D from '../three/TiltCard3D'
 import { ClassifierModelCard, JointLikelihoodCard, RegressorModelCard } from './evaluation'
+import { formatFixedMetric, formatSafeInt, toSafeNumber } from './evaluation/formatters'
 
 export default function EvaluationSteps({ onStatusLoaded }) {
   const [mlStatus, setMlStatus] = useState(null)
   const [loadingStatus, setLoadingStatus] = useState(true)
   const [retraining, setRetraining] = useState(false)
   const [errorMsg, setErrorMsg] = useState(null)
+  const isMountedRef = useRef(true)
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
 
   const loadStatus = async () => {
     setLoadingStatus(true)
     setErrorMsg(null)
     try {
       const data = await fetchMlStatus()
+      if (!isMountedRef.current) return
       setMlStatus(data)
       if (onStatusLoaded) onStatusLoaded(data)
     } catch (err) {
-      setErrorMsg(err.message || 'Unable to connect to ML engine endpoint.')
+      if (isMountedRef.current) {
+        setErrorMsg(err.message || 'Unable to connect to ML engine endpoint.')
+      }
     } finally {
-      setLoadingStatus(false)
+      if (isMountedRef.current) {
+        setLoadingStatus(false)
+      }
     }
   }
 
@@ -44,12 +58,17 @@ export default function EvaluationSteps({ onStatusLoaded }) {
     setErrorMsg(null)
     try {
       const data = await triggerMlRetrain()
+      if (!isMountedRef.current) return
       setMlStatus(data)
       if (onStatusLoaded) onStatusLoaded(data)
     } catch (err) {
-      setErrorMsg(err.message || 'Multi-model retraining failed.')
+      if (isMountedRef.current) {
+        setErrorMsg(err.message || 'Multi-model retraining failed.')
+      }
     } finally {
-      setRetraining(false)
+      if (isMountedRef.current) {
+        setRetraining(false)
+      }
     }
   }
 
@@ -105,7 +124,7 @@ export default function EvaluationSteps({ onStatusLoaded }) {
                   label: 'Congestion RF Regressor',
                   tag: 'MODEL #01',
                   acc: congestionModel?.accuracy_pct ?? congestionModel?.accuracy_percentage,
-                  sub: `R² ${Number(congestionModel?.r2_score || 0).toFixed(4)} • ${Number(congestionModel?.total_records || 0).toLocaleString('en-US')} rows`,
+                  sub: `R² ${formatFixedMetric(congestionModel?.r2_score, 4)} • ${formatSafeInt(congestionModel?.total_records ?? congestionModel?.dataset_size).toLocaleString('en-US')} rows`,
                   glow: 'rgba(56, 189, 248, 0.25)',
                   border: 'border-sky-500/30',
                   accentText: 'text-sky-300',
@@ -115,7 +134,7 @@ export default function EvaluationSteps({ onStatusLoaded }) {
                   label: 'Air Quality PM2.5 GBR',
                   tag: 'MODEL #02',
                   acc: aqModel?.accuracy_pct,
-                  sub: `R² ${Number(aqModel?.r2_score || 0).toFixed(4)} • ${Number(aqModel?.total_records || 0).toLocaleString('en-US')} rows`,
+                  sub: `R² ${formatFixedMetric(aqModel?.r2_score, 4)} • ${formatSafeInt(aqModel?.total_records ?? aqModel?.dataset_size).toLocaleString('en-US')} rows`,
                   glow: 'rgba(45, 212, 191, 0.25)',
                   border: 'border-teal-500/30',
                   accentText: 'text-teal-300',
@@ -124,15 +143,15 @@ export default function EvaluationSteps({ onStatusLoaded }) {
                 {
                   label: 'Delay Risk Classifier',
                   tag: 'MODEL #03',
-                  acc: delayModel?.accuracy_pct ?? (delayModel?.accuracy ? Number(delayModel.accuracy) * 100 : undefined),
-                  sub: `ROC-AUC ${Number(delayModel?.roc_auc || 0).toFixed(4)} • ${Number(delayModel?.total_records || 0).toLocaleString('en-US')} rows`,
+                  acc: delayModel?.accuracy_pct ?? (delayModel?.accuracy != null ? toSafeNumber(delayModel.accuracy, 0) * 100 : undefined),
+                  sub: `ROC-AUC ${formatFixedMetric(delayModel?.roc_auc, 4)} • ${formatSafeInt(delayModel?.total_records ?? delayModel?.dataset_size).toLocaleString('en-US')} rows`,
                   glow: 'rgba(251, 191, 36, 0.25)',
                   border: 'border-amber-500/30',
                   accentText: 'text-amber-300',
                   bar: 'from-amber-400 to-rose-400',
                 },
               ].map((kpi) => {
-                const pctNum = Number(kpi.acc || 0)
+                const pctNum = toSafeNumber(kpi.acc, 0)
                 return (
                   <TiltCard3D
                     key={kpi.tag}

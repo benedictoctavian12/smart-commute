@@ -16,7 +16,10 @@ logger = get_logger(__name__)
 
 def _enrich_meta(meta: Dict[str, Any]) -> Dict[str, Any]:
     enriched = dict(meta)
-    enriched["dataset_size"] = int(enriched.get("total_records", enriched.get("dataset_size", 0)))
+    enriched["dataset_size"] = int(enriched.get("total_records", enriched.get("dataset_size", 0)) or 0)
+    enriched["total_records"] = int(enriched.get("total_records", enriched["dataset_size"]) or 0)
+    enriched["recent_24h_records"] = int(max(0, enriched.get("recent_24h_records") or 0))
+    enriched["recent_7d_records"] = int(max(0, enriched.get("recent_7d_records") or 0))
     enriched["trained_at"] = str(enriched.get("last_trained_at", enriched.get("trained_at", "")))
     return enriched
 

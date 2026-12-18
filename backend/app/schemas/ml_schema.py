@@ -18,8 +18,8 @@ class ModelEvaluationMetadata(BaseModel):
     trained_at: str
     total_records: int
     dataset_size: int
-    recent_24h_records: Optional[int] = None
-    recent_7d_records: Optional[int] = None
+    recent_24h_records: int = 0
+    recent_7d_records: int = 0
     train_samples: int
     test_samples: int
     r2_score: Optional[float] = None

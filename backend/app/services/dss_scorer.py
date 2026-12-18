@@ -5,7 +5,7 @@ from app.schemas.route_schema import (
     RouteSummary,
     TransportOption,
 )
-from app.services.markov_hmm import get_traffic_multiplier
+from app.services.markov_hmm import get_traffic_multiplier, parse_hhmm
 
 
 def score_and_build_summary(
@@ -26,14 +26,16 @@ def score_and_build_summary(
     hmm_state: Dict[str, Any],
 ) -> Tuple[RouteSummary, List[TransportOption]]:
     """Rank transport options using hybrid AI DSS utility score and build RouteSummary."""
-    best_opt = min(
-        raw_options,
-        key=lambda x: (x.p_late * 0.65 + (x.co2_grams / 1000.0) * 0.35),
-    )
-    for opt in raw_options:
-        opt.recommended = opt.key == best_opt.key
+    if raw_options:
+        best_opt = min(
+            raw_options,
+            key=lambda x: (x.p_late * 0.65 + (x.co2_grams / 1000.0) * 0.35),
+        )
+        for opt in raw_options:
+            opt.recommended = opt.key == best_opt.key
 
-    dep_h, dep_m = map(int, departure_time.split(":"))
+    dep_h, dep_m = parse_hhmm(departure_time, default_hour=7, default_minute=30)
+    normalized_dep = f"{dep_h:02d}:{dep_m:02d}"
     earlier_time = f"{max(5, dep_h - 1):02d}:{dep_m:02d}"
     earlier_mult, _ = get_traffic_multiplier(
         earlier_time,
@@ -50,7 +52,7 @@ def score_and_build_summary(
     )
 
     opt_rec = OptimalTimeRecommendation(
-        recommended_departure=earlier_time if saved_mins > 10 else departure_time,
+        recommended_departure=earlier_time if saved_mins > 10 else normalized_dep,
         saved_minutes=max(0, saved_mins),
         advice=(
             f"Berangkat sebelum puncak jam kerja ({earlier_time}) menghemat ~{saved_mins} menit di jalan."
@@ -78,7 +80,7 @@ def score_and_build_summary(
         distance_km=round(dist_km, 2),
         base_duration_min=round(base_min, 1),
         weather_live=weather,
-        planned_departure=f"{departure_time} WIB",
+        planned_departure=f"{normalized_dep} WIB",
         day_status=day_status,
         traffic_status="Macet Padat" if is_rush else "Lancar / Normal",
         traffic_factor_desc=traffic_desc,

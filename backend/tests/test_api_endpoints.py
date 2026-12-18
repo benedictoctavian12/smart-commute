@@ -31,6 +31,8 @@ def test_ml_status_endpoint_schema():
     for key in ("congestion", "air_quality", "delay_risk"):
         model_info = body["models"][key]
         assert model_info["dataset_size"] > 0
+        assert isinstance(model_info["recent_24h_records"], int) and model_info["recent_24h_records"] >= 0
+        assert isinstance(model_info["recent_7d_records"], int) and model_info["recent_7d_records"] >= 0
         assert isinstance(model_info["trained_at"], str) and len(model_info["trained_at"]) > 0
         assert model_info["accuracy_pct"] > 0
 
@@ -68,5 +70,52 @@ def test_analyze_endpoint_rejects_invalid_schema():
     reset_rate_limiter()
     with TestClient(app) as client:
         resp = client.post("/api/analyze", json={"originCoords": [-6.13, 106.69]})
+
+    assert resp.status_code == 422
+
+
+def test_analyze_endpoint_uses_duration_minutes_and_handles_extreme_inputs():
+    reset_rate_limiter()
+    mock_weather = {
+        "temp": None, "precipitation": None, "wind_speed": None,
+        "weather_code": None, "is_raining": False, "condition": "Cerah",
+    }
+    payload = {
+        "originCoords": [-6.1301, 106.693],
+        "destCoords": [-6.2018, 106.7822],
+        "selectedMode": "car",
+        "driverSkill": "normal",
+        "departureTime": "invalid",
+        "dayType": "weekday",
+        "targetArrivalTime": "",
+        "selectedRoute": {"distance_km": 22.5, "duration_minutes": 48},
+    }
+
+    with patch("app.services.weather_service.WeatherService.get_live_weather", new=AsyncMock(return_value=mock_weather)):
+        with TestClient(app) as client:
+            resp = client.post("/api/analyze", json=payload)
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["summary"]["distance_km"] == 22.5
+    assert body["summary"]["base_duration_min"] == 48.0
+    assert len(body["options"]) == 3
+
+
+def test_analyze_endpoint_rejects_out_of_bounds_coordinates():
+    reset_rate_limiter()
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/analyze",
+            json={
+                "originCoords": [123.0, 106.69],
+                "destCoords": [-6.2, 106.78],
+                "selectedMode": "car",
+                "driverSkill": "normal",
+                "departureTime": "07:30",
+                "dayType": "weekday",
+                "targetArrivalTime": "09:00",
+            },
+        )
 
     assert resp.status_code == 422

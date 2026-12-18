@@ -90,7 +90,10 @@ export default function Home({ onStart, onNavigateMethodology }) {
                 <span>Latar 2D Hemat RAM</span>
                 <button
                   type="button"
-                  onClick={() => setLiteMode(false)}
+                  onClick={() => {
+                    setPaused3D(false)
+                    setLiteMode(false)
+                  }}
                   className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/40 transition cursor-pointer"
                 >
                   <Box className="w-3 h-3" />
@@ -121,7 +124,10 @@ export default function Home({ onStart, onNavigateMethodology }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLiteMode(true)}
+                  onClick={() => {
+                    setPaused3D(false)
+                    setLiteMode(true)
+                  }}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 transition cursor-pointer"
                   title="Matikan WebGL & kembali ke Mode Lite hemat RAM"
                 >

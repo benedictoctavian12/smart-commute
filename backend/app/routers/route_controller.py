@@ -4,7 +4,7 @@ from app.ml.air_quality.aq_store import log_aq_observation
 from app.ml.delay_risk.delay_store import log_delay_observation
 from app.schemas.route_schema import AnalyzeCommuteRequest, RoutePreviewRequest
 from app.services.analytics_service import AnalyticsService
-from app.services.markov_hmm import parse_time_and_day
+from app.services.markov_hmm import parse_hhmm, parse_time_and_day
 from app.services.routing_services import get_route_possibilities
 from app.services.weather_service import WeatherService
 
@@ -24,8 +24,14 @@ async def preview_routes(req: RoutePreviewRequest):
 async def analyze_commute(req: AnalyzeCommuteRequest):
     try:
         active_route = req.selectedRoute or {}
-        dist_km = float(active_route.get("distance_km") or 15.0)
-        base_min = float(active_route.get("duration_min") or 35.0)
+        raw_dist = active_route.get("distance_km")
+        dist_km = max(0.1, float(raw_dist if raw_dist is not None and float(raw_dist) > 0 else 15.0))
+        raw_base = (
+            active_route.get("free_flow_minutes")
+            or active_route.get("duration_minutes")
+            or active_route.get("duration_min")
+        )
+        base_min = max(1.0, float(raw_base if raw_base is not None and float(raw_base) > 0 else 35.0))
 
         weather = await WeatherService.get_live_weather(req.originCoords[0], req.originCoords[1])
         origin_name = active_route.get("origin_name") or f"{req.originCoords[0]:.4f}, {req.originCoords[1]:.4f}"
@@ -40,19 +46,22 @@ async def analyze_commute(req: AnalyzeCommuteRequest):
         )
 
         hours, _, _, is_weekend, is_rush_flag = parse_time_and_day(req.departureTime, req.dayType)
-        dep_h, dep_m = map(int, req.departureTime.split(":"))
-        tar_h, tar_m = map(int, req.targetArrivalTime.split(":"))
+        dep_h, dep_m = parse_hhmm(req.departureTime, default_hour=7, default_minute=30)
+        tar_h, tar_m = parse_hhmm(req.targetArrivalTime, default_hour=9, default_minute=0)
         avail_win = (tar_h * 60 + tar_m) - (dep_h * 60 + dep_m)
         telemetry = summary.ml_telemetry or {}
-        cong_mult = float(telemetry.get("congestion_multiplier", 1.2))
-        ambient_pm25 = float(telemetry.get("ambient_pm25_ugm3", 45.0))
-        precip = float(weather.get("precipitation", 0.0))
+        cong_mult = float(telemetry.get("congestion_multiplier") if telemetry.get("congestion_multiplier") is not None else 1.2)
+        ambient_pm25 = float(telemetry.get("ambient_pm25_ugm3") if telemetry.get("ambient_pm25_ugm3") is not None else 45.0)
+        w = weather or {}
+        precip = max(0.0, float(w.get("precipitation") if w.get("precipitation") is not None else 0.0))
+        temp_c = float(w.get("temp") if w.get("temp") is not None else 28.0)
+        wind_kmh = max(0.0, float(w.get("wind_speed") if w.get("wind_speed") is not None else 12.0))
 
         log_aq_observation(
             hour_of_day=hours, is_weekend=is_weekend,
-            temperature_c=float(weather.get("temp", 28.0)),
+            temperature_c=temp_c,
             precipitation_mm=precip,
-            wind_speed_kmh=float(weather.get("wind_speed", 12.0)),
+            wind_speed_kmh=wind_kmh,
             congestion_multiplier=cong_mult,
             predicted_pm25=ambient_pm25, is_rush_hour=is_rush_flag,
         )

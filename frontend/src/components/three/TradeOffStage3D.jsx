@@ -7,6 +7,7 @@ import {
   computeDssPenalty,
   formatDurationCompact,
   parsePm25,
+  safeNum,
 } from './tradeOffUtils'
 
 function ModeIsometricSvg({ modeKey, isWinner }) {
@@ -66,9 +67,9 @@ export default function TradeOffStage3D({
 
   const scales = useMemo(() => {
     return {
-      maxDur: Math.max(...orderedOptions.map((o) => Number(o.duration_min) || 1), 1),
-      maxCo2: Math.max(...orderedOptions.map((o) => Number(o.co2_grams) || 1), 1),
-      maxPm: Math.max(...orderedOptions.map((o) => parsePm25(o.aqi_risk) || 1), 1),
+      maxDur: Math.max(...orderedOptions.map((o) => safeNum(o.duration_min, 0)), 1),
+      maxCo2: Math.max(...orderedOptions.map((o) => safeNum(o.co2_grams, 0)), 1),
+      maxPm: Math.max(...orderedOptions.map((o) => parsePm25(o.aqi_risk)), 1),
     }
   }, [orderedOptions])
 
@@ -163,27 +164,30 @@ export default function TradeOffStage3D({
             const pm25 = parsePm25(opt.aqi_risk)
             const penalty = computeDssPenalty(opt)
 
+            const co2Grams = safeNum(opt.co2_grams, 0)
+            const pLateVal = safeNum(opt.p_late, 0)
+            const durMin = safeNum(opt.duration_min, 0)
             const pillars = [
               {
                 key: 'duration',
                 short: 'Waktu',
                 color: '#38bdf8',
-                pct: (Number(opt.duration_min || 0) / scales.maxDur) * 100,
-                display: formatDurationCompact(opt.duration_min),
+                pct: (durMin / scales.maxDur) * 100,
+                display: formatDurationCompact(durMin),
               },
               {
                 key: 'p_late',
                 short: 'Telat',
                 color: '#fb7185',
-                pct: Math.min(100, Number(opt.p_late || 0) * 100),
-                display: `${Math.round(Number(opt.p_late || 0) * 100)}%`,
+                pct: Math.min(100, pLateVal * 100),
+                display: `${Math.round(pLateVal * 100)}%`,
               },
               {
                 key: 'co2',
                 short: 'CO₂',
                 color: '#fbbf24',
-                pct: (Number(opt.co2_grams || 0) / scales.maxCo2) * 100,
-                display: opt.co2_grams > 1000 ? `${(opt.co2_grams / 1000).toFixed(1)}kg` : `${Math.round(opt.co2_grams)}g`,
+                pct: (co2Grams / scales.maxCo2) * 100,
+                display: co2Grams > 1000 ? `${(co2Grams / 1000).toFixed(1)}kg` : `${Math.round(co2Grams)}g`,
               },
               {
                 key: 'pm25',
@@ -313,14 +317,14 @@ export default function TradeOffStage3D({
           </div>
           <div className={`px-2.5 py-1.5 rounded-xl bg-slate-900 border ${activeMetric === 'p_late' ? 'border-rose-400' : 'border-slate-800'}`}>
             <span className="block text-[10px] text-slate-400">Risiko Telat</span>
-            <strong className="text-rose-300">{Math.round(inspectedOption.p_late * 100)}%</strong>
+            <strong className="text-rose-300">{Math.round(safeNum(inspectedOption.p_late, 0) * 100)}%</strong>
           </div>
           <div className={`px-2.5 py-1.5 rounded-xl bg-slate-900 border ${activeMetric === 'co2' ? 'border-amber-400' : 'border-slate-800'}`}>
             <span className="block text-[10px] text-slate-400">Emisi CO₂</span>
             <strong className="text-amber-300">
-              {inspectedOption.co2_grams > 1000
-                ? `${(inspectedOption.co2_grams / 1000).toFixed(2)} kg`
-                : `${Math.round(inspectedOption.co2_grams)} g`}
+              {safeNum(inspectedOption.co2_grams, 0) > 1000
+                ? `${(safeNum(inspectedOption.co2_grams, 0) / 1000).toFixed(2)} kg`
+                : `${Math.round(safeNum(inspectedOption.co2_grams, 0))} g`}
             </strong>
           </div>
           <div className={`px-2.5 py-1.5 rounded-xl bg-slate-900 border ${activeMetric === 'pm25' ? 'border-violet-400' : 'border-slate-800'}`}>
