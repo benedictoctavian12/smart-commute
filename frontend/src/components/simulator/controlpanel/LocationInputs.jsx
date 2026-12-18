@@ -23,7 +23,7 @@ export default function LocationInputs({
       <div className="flex-1 min-w-0 divide-y divide-white/[0.08]">
         {/* Row A: Asal */}
         <div
-          className={`flex items-center gap-3 px-4 py-3 transition-colors ${
+          className={`flex items-center gap-2.5 px-3 sm:px-4 py-2.5 transition-colors ${
             pickingTarget === 'origin'
               ? 'bg-emerald-500/[0.07]'
               : 'focus-within:bg-white/[0.02]'
@@ -84,7 +84,7 @@ export default function LocationInputs({
 
         {/* Row B: Tujuan */}
         <div
-          className={`flex items-center gap-3 px-4 py-3 transition-colors ${
+          className={`flex items-center gap-2.5 px-3 sm:px-4 py-2.5 transition-colors ${
             pickingTarget === 'destination'
               ? 'bg-amber-500/[0.07]'
               : 'focus-within:bg-white/[0.02]'
@@ -150,7 +150,7 @@ export default function LocationInputs({
           type="button"
           onClick={onSwapLocations}
           title="Tukar Titik Asal & Tujuan"
-          className="px-3.5 sm:px-4 bg-transparent hover:bg-white/[0.04] text-zinc-400 hover:text-zinc-100 transition-colors flex flex-col items-center justify-center gap-1 cursor-pointer shrink-0 group"
+          className="px-2.5 sm:px-3.5 bg-transparent hover:bg-white/[0.04] text-zinc-400 hover:text-zinc-100 transition-colors flex flex-col items-center justify-center gap-1 cursor-pointer shrink-0 group"
         >
           <ArrowUpDown className="w-4 h-4 transition-transform duration-200 group-hover:rotate-180" />
           <span className="text-[10px] font-medium">Tukar</span>

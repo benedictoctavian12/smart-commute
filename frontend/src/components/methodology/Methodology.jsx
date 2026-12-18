@@ -1,11 +1,18 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, Database, SlidersHorizontal } from 'lucide-react'
+import { BarChart3, GitBranch, Network } from 'lucide-react'
 import PipelineFlow3D from '../three/PipelineFlow3D'
 import ScrollReveal from '../three/ScrollReveal'
 import MarkovSection from './MarkovSection'
 import HmmSection from './HmmSection'
 import EvaluationSteps from './EvaluationSteps'
-import { formatFixedMetric, formatSafeInt, toSafeNumber } from './evaluation/formatters'
+import { JointLikelihoodCard } from './evaluation'
+import { formatFixedMetric, toSafeNumber } from './evaluation/formatters'
+
+const TABS = [
+  { id: 'evaluasi', label: 'Evaluasi ML', Icon: BarChart3 },
+  { id: 'probabilitas', label: 'Markov & HMM', Icon: Network },
+  { id: 'pipeline', label: 'Alur Pipeline', Icon: GitBranch },
+]
 
 function resolveValidPct(value, fallback) {
   if (value === null || value === undefined || value === '') return fallback
@@ -14,7 +21,7 @@ function resolveValidPct(value, fallback) {
 }
 
 export default function Methodology() {
-  const [isOpen, setIsOpen] = useState(true)
+  const [activeTab, setActiveTab] = useState('evaluasi')
   const [sharedMlStatus, setSharedMlStatus] = useState(null)
 
   const teaserModels = useMemo(() => {
@@ -34,188 +41,135 @@ export default function Methodology() {
       97.36
     )
 
-    const congestionCount = formatSafeInt(
-      congestionModel?.total_records ?? congestionModel?.dataset_size,
-      0
-    )
-    const aqCount = formatSafeInt(aqModel?.total_records ?? aqModel?.dataset_size, 0)
-    const delayCount = formatSafeInt(delayModel?.total_records ?? delayModel?.dataset_size, 0)
-
     return [
       {
-        tag: 'Model 01',
-        name: 'Congestion RF Regressor',
+        tag: 'M01',
+        name: 'Congestion RF',
         acc: congestionAcc,
-        meta:
+        metric:
           congestionModel?.r2_score != null
-            ? `R² ${formatFixedMetric(congestionModel.r2_score, 4)} • ${congestionCount.toLocaleString('en-US')} data`
-            : 'Traffic multiplier & kepadatan rute',
+            ? `R² ${formatFixedMetric(congestionModel.r2_score, 4)}`
+            : 'Traffic Mult',
       },
       {
-        tag: 'Model 02',
-        name: 'Air Quality PM2.5 GBR',
+        tag: 'M02',
+        name: 'PM2.5 GBR',
         acc: aqAcc,
-        meta:
+        metric:
           aqModel?.r2_score != null
-            ? `R² ${formatFixedMetric(aqModel.r2_score, 4)} • ${aqCount.toLocaleString('en-US')} data`
-            : 'Paparan PM2.5 & koreksi Open-Meteo',
+            ? `R² ${formatFixedMetric(aqModel.r2_score, 4)}`
+            : 'Open-Meteo AQ',
       },
       {
-        tag: 'Model 03',
-        name: 'Delay Risk Classifier',
+        tag: 'M03',
+        name: 'Delay Risk Clf',
         acc: delayAcc,
-        meta:
+        metric:
           delayModel?.roc_auc != null
-            ? `ROC-AUC ${formatFixedMetric(delayModel.roc_auc, 4)} • ${delayCount.toLocaleString('en-US')} data`
-            : 'Kalibrasi probabilitas terlambat',
+            ? `AUC ${formatFixedMetric(delayModel.roc_auc, 4)}`
+            : 'P(Telat)',
       },
     ]
   }, [sharedMlStatus])
 
-  const datasetRecords = useMemo(() => {
-    const c =
-      sharedMlStatus?.models?.congestion?.total_records ??
-      sharedMlStatus?.models?.congestion?.dataset_size ??
-      sharedMlStatus?.dataset_size
-    const n = formatSafeInt(c, 0)
-    return n > 0 ? `${n.toLocaleString('en-US')} rekaman aktif` : 'Dataset koridor aktif'
-  }, [sharedMlStatus])
-
-  const syncInterval = sharedMlStatus?.schedule_interval_hours || 24
+  const activeTabIdx = Math.max(
+    0,
+    TABS.findIndex((t) => t.id === activeTab)
+  )
 
   return (
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
-      {/* Lightweight Surface Summary */}
+      {/* Crisp Editorial Header */}
       <ScrollReveal>
-        <div className="space-y-1.5 max-w-2xl">
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-emerald-400">
-            Transparansi Sistem
-          </p>
-          <h2 className="text-2xl sm:text-3xl font-semibold text-zinc-50 tracking-tight">
-            Bagaimana rekomendasi dihitung
-          </h2>
-          <p className="text-sm text-zinc-400 leading-relaxed">
-            Estimasi menggabungkan kondisi jalur aktual, prakiraan cuaca, dan model prediktif untuk
-            menilai waktu tempuh, risiko keterlambatan, serta jejak emisi setiap moda.
-          </p>
-        </div>
-      </ScrollReveal>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-1">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-400">
+              Cara Kerja &amp; Evaluasi
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold text-zinc-50 tracking-tight">
+              Grafik Performa &amp; Model Probabilitas
+            </h2>
+          </div>
 
-      {/* Technical Accordion / Drawer with Always-Visible Teaser Preview Strip */}
-      <ScrollReveal delay={70}>
-        <div className="rounded-xl bg-[#13161b]/95 border border-white/10 overflow-hidden backdrop-blur-[2px]">
-          {/* Interactive Surface Header + 3-Model Teaser Strip */}
-          <button
-            type="button"
-            aria-expanded={isOpen}
-            onClick={() => setIsOpen((prev) => !prev)}
-            className="group w-full text-left cursor-pointer focus:outline-none focus-visible:bg-white/[0.03] divide-y divide-white/10"
+          {/* Clean 3-Tab Progressive Disclosure Switcher */}
+          <div
+            role="tablist"
+            aria-label="Bagian Evaluasi Sistem"
+            className="relative grid grid-cols-3 p-1 rounded-xl bg-[#13161b] border border-white/10 w-full md:w-[372px] shrink-0"
           >
-            {/* Row 1: Title & Live Ensemble Status */}
-            <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 group-hover:bg-white/[0.02] transition-colors">
-              <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center text-emerald-400 shrink-0 mt-0.5 sm:mt-0 transition-transform duration-200 group-hover:scale-105">
-                  <SlidersHorizontal className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-sm sm:text-base font-semibold text-zinc-100 tracking-tight">
-                    Visualisasi Evaluasi Model &amp; Arsitektur Probabilitas
-                  </h3>
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    Grafik gauge metrik 3 model ML, feature importance, alur pipeline, serta diagram Markov &amp; HMM.
-                  </p>
-                </div>
-              </div>
-
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-emerald-500/[0.08] border border-emerald-500/25 text-[11px] font-medium text-emerald-300 self-start sm:self-center shrink-0">
-                <span className="relative flex h-1.5 w-1.5 shrink-0">
-                  <span className="animate-live-breath absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-400" />
-                </span>
-                <span>3 Model Aktif</span>
-              </div>
-            </div>
-
-            {/* Row 2: Always-Visible 3-Model Accuracy Teaser Strip */}
-            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/10 bg-[#101318]/80 group-hover:bg-[#101318] transition-colors">
-              {teaserModels.map((model) => (
-                <div key={model.tag} className="px-5 py-3.5 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-mono text-zinc-500">{model.tag}</span>
-                    <span className="text-emerald-400/90 font-medium">Aktif</span>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs font-medium text-zinc-200 truncate">
-                      {model.name}
-                    </span>
-                    <span className="text-lg sm:text-xl font-semibold text-zinc-50 tabular-nums tracking-tight shrink-0">
-                      {model.acc.toFixed(2)}%
-                    </span>
-                  </div>
-                  <div className="h-1 rounded-full bg-white/[0.06] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-emerald-500/85 transition-all duration-700"
-                      style={{ width: `${Math.max(8, Math.min(100, model.acc))}%` }}
-                    />
-                  </div>
-                  <p className="text-[11px] text-zinc-500 font-mono truncate">{model.meta}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* Row 3: Dataset Status & Expand/Collapse Cue */}
-            <div className="px-5 py-3 bg-[#13161b] flex flex-wrap items-center justify-between gap-3 group-hover:bg-white/[0.02] transition-colors">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-400">
-                <span className="inline-flex items-center gap-1.5 text-zinc-300">
-                  <Database className="w-3.5 h-3.5 text-emerald-400/80" />
-                  <span>{datasetRecords}</span>
-                </span>
-                <span className="text-zinc-600">&bull;</span>
-                <span>Auto-sync tiap {syncInterval} jam</span>
-                <span className="hidden sm:inline text-zinc-600">&bull;</span>
-                <span className="hidden sm:inline text-zinc-500">
-                  Feature importance, diagram pipeline &amp; teori Markov/HMM
-                </span>
-              </div>
-
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300 group-hover:text-emerald-200 transition-colors shrink-0">
-                <span>
-                  {isOpen
-                    ? 'Tutup detail teknis & evaluasi'
-                    : 'Lihat detail teknis & evaluasi'}
-                </span>
-                <ChevronDown
-                  className={`w-4 h-4 transition-transform duration-300 ${
-                    isOpen ? 'rotate-180 text-emerald-400' : 'text-emerald-400/80'
+            <div
+              aria-hidden="true"
+              className="tab-indicator-ease pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-lg bg-emerald-500/15 border border-emerald-500/35"
+              style={{ transform: `translate3d(${activeTabIdx * 100}%, 0, 0)` }}
+            />
+            {TABS.map((tab) => {
+              const IconComp = tab.Icon
+              const isSelected = tab.id === activeTab
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative z-10 inline-flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                    isSelected ? 'text-emerald-300' : 'text-zinc-400 hover:text-zinc-200'
                   }`}
-                />
-              </span>
-            </div>
-          </button>
-
-          {/* Smooth Expand/Collapse Technical Drawer */}
-          <div className="disclosure-grid" data-open={isOpen ? 'true' : 'false'}>
-            <div className="disclosure-inner">
-              <div className="border-t border-white/10 p-4 sm:p-6 space-y-8 bg-[#0e1013]/75">
-                {/* 1. Evaluasi Model, Feature Importance & Retrain */}
-                <EvaluationSteps
-                  onStatusLoaded={setSharedMlStatus}
-                  hideSummaryKpis
-                />
-
-                {/* 2. Alur Pipeline */}
-                <PipelineFlow3D mlStatus={sharedMlStatus} />
-
-                {/* 3. Teori Probabilitas Markov & HMM */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <MarkovSection />
-                  <HmmSection />
-                </div>
-              </div>
-            </div>
+                >
+                  <IconComp className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{tab.label}</span>
+                </button>
+              )
+            })}
           </div>
         </div>
       </ScrollReveal>
+
+      {/* Compact Always-Visible 3-Model KPI Strip */}
+      <ScrollReveal delay={40}>
+        <div className="rounded-xl bg-[#13161b] border border-white/10 overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
+          {teaserModels.map((model) => (
+            <div key={model.tag} className="px-4 py-3.5 sm:px-5 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="font-mono text-[10px] text-zinc-500 block">{model.tag}</span>
+                <span className="text-sm font-semibold text-zinc-100 truncate block">
+                  {model.name}
+                </span>
+                <span className="font-mono text-[11px] text-zinc-400 block mt-0.5">
+                  {model.metric}
+                </span>
+              </div>
+              <span className="font-mono text-xl sm:text-2xl font-bold text-emerald-400 tabular-nums shrink-0">
+                {model.acc.toFixed(1)}%
+              </span>
+            </div>
+          ))}
+        </div>
+      </ScrollReveal>
+
+      {/* Active Tab Body (Generous Breathing Room, Zero Vertical Overload) */}
+      <div className="space-y-6">
+        {activeTab === 'evaluasi' && (
+          <EvaluationSteps onStatusLoaded={setSharedMlStatus} />
+        )}
+
+        {activeTab === 'probabilitas' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <MarkovSection />
+              <HmmSection />
+            </div>
+            <JointLikelihoodCard />
+          </div>
+        )}
+
+        {activeTab === 'pipeline' && (
+          <div className="space-y-6">
+            <PipelineFlow3D mlStatus={sharedMlStatus} />
+            <JointLikelihoodCard />
+          </div>
+        )}
+      </div>
     </div>
   )
 }

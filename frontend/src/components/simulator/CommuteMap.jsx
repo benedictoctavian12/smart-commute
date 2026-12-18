@@ -189,9 +189,10 @@ export default function CommuteMap(props) {
             </div>
           </div>
 
-          {/* Kanvas Peta Leaflet */}
+          {/* Kanvas Peta Leaflet (Touch-Isolated dari Card-Swap) */}
           <div
-            className={`relative w-full h-[360px] sm:h-[400px] lg:h-[420px] flex-1 bg-[#0e1013] ${
+            data-no-card-swap="true"
+            className={`relative w-full h-[340px] sm:h-[400px] lg:h-[420px] flex-1 bg-[#0e1013] touch-none ${
               isPicking ? 'map-picking-cursor' : ''
             }`}
           >

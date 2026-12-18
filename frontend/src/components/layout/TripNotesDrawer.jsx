@@ -390,7 +390,7 @@ export default function TripNotesDrawer({
         role="dialog"
         aria-modal="true"
         aria-label="Nota Perjalanan"
-        className={`absolute top-0 right-0 h-full w-full max-w-[420px] bg-[#0e1013] border-l border-white/10 shadow-2xl flex flex-col transition-transform duration-300 ease-out ${
+        className={`absolute top-0 right-0 h-full w-full sm:max-w-md bg-[#0e1013] border-l border-white/10 shadow-2xl flex flex-col transition-transform duration-300 ease-out ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >

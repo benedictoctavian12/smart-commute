@@ -2,23 +2,23 @@ import { toSafeNumber } from './formatters'
 
 const FEATURE_LABELS = {
   precipitation_mm: 'Curah Hujan (mm)',
-  is_rush_hour: 'Jam Sibuk (Rush Hour)',
-  hour_of_day: 'Jam Keberangkatan',
-  route_type: 'Moda / Koridor Rute',
+  is_rush_hour: 'Jam Sibuk',
+  hour_of_day: 'Jam Berangkat',
+  route_type: 'Moda / Koridor',
   free_flow_duration_sec: 'Durasi Free-Flow',
   distance_km: 'Jarak Rute (km)',
   wind_speed_kmh: 'Kecepatan Angin',
-  temperature_c: 'Suhu Udara (°C)',
-  day_of_week: 'Hari (Weekday/End)',
+  temperature_c: 'Suhu (°C)',
+  day_of_week: 'Hari',
   is_weekend: 'Akhir Pekan',
-  congestion_multiplier: 'Indeks Kemacetan',
-  pm10: 'Konsentrasi PM10',
-  carbon_monoxide: 'Karbon Monoksida (CO)',
-  nitrogen_dioxide: 'Nitrogen Dioksida (NO₂)',
-  buffer_minutes: 'Buffer Waktu Tiba',
-  driver_skill_code: 'Gaya Berkendara',
+  congestion_multiplier: 'Indeks Macet',
+  pm10: 'PM10 (µg/m³)',
+  carbon_monoxide: 'Karbon Monoksida',
+  nitrogen_dioxide: 'NO₂',
+  buffer_minutes: 'Buffer Tiba',
+  driver_skill_code: 'Gaya Jalan',
   hmm_risk: 'Risiko HMM',
-  traffic_multiplier: 'Pengali Lalu Lintas',
+  traffic_multiplier: 'Pengali Macet',
 }
 
 export default function FeatureImportanceList({ importances, barTone = 'emerald' }) {
@@ -42,14 +42,11 @@ export default function FeatureImportanceList({ importances, barTone = 'emerald'
     <div className="p-4 bg-[#101318] space-y-3">
       <div className="flex items-center justify-between text-[11px]">
         <span className="font-medium uppercase tracking-wider text-zinc-400">
-          Feature Importance Chart
+          Faktor Dominan
         </span>
-        <span className="font-mono text-[10px] text-zinc-500">
-          Kontribusi Relatif (%)
-        </span>
+        <span className="font-mono text-[10px] text-zinc-500">Bobot (%)</span>
       </div>
 
-      {/* Animated SVG Horizontal Bar Chart */}
       <div className="space-y-2">
         {entries.map(([key, weight], idx) => {
           const pct = Math.max(0, Math.min(100, toSafeNumber(weight, 0) * 100))
@@ -59,7 +56,7 @@ export default function FeatureImportanceList({ importances, barTone = 'emerald'
           return (
             <div
               key={key}
-              className="grid grid-cols-[minmax(120px,175px)_minmax(0,1fr)_48px] sm:grid-cols-[200px_minmax(0,1fr)_52px] items-center gap-2.5"
+              className="grid grid-cols-[minmax(108px,145px)_minmax(0,1fr)_44px] sm:grid-cols-[185px_minmax(0,1fr)_52px] items-center gap-2.5"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span
@@ -82,34 +79,26 @@ export default function FeatureImportanceList({ importances, barTone = 'emerald'
               </div>
 
               <svg
-                viewBox="0 0 240 16"
+                viewBox="0 0 240 14"
                 preserveAspectRatio="none"
-                className="w-full h-4 block overflow-visible"
+                className="w-full h-3.5 block"
                 aria-hidden="true"
               >
-                {/* Reference grid ticks */}
                 {[60, 120, 180].map((tickX) => (
                   <line
                     key={tickX}
                     x1={tickX}
                     y1="1"
                     x2={tickX}
-                    y2="15"
+                    y2="13"
                     stroke="rgba(255,255,255,0.06)"
                     strokeDasharray="2 2"
                   />
                 ))}
+                <rect x="0" y="3" width="240" height="8" rx="4" fill="rgba(255,255,255,0.05)" />
                 <rect
                   x="0"
-                  y="4"
-                  width="240"
-                  height="8"
-                  rx="4"
-                  fill="rgba(255,255,255,0.05)"
-                />
-                <rect
-                  x="0"
-                  y="4"
+                  y="3"
                   width={(relWidth / 100) * 240}
                   height="8"
                   rx="4"

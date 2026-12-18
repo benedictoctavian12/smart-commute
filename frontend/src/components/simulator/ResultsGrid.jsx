@@ -220,10 +220,10 @@ export default function ResultsGrid({
         <div className="px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base sm:text-lg font-semibold text-zinc-50 tracking-tight">
-              Perbandingan KRL, Sepeda Motor &amp; Mobil Pribadi
+              Perbandingan 3 Moda
             </h3>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Klik atau arahkan kursor ke baris moda untuk melihat rincian emisi, kualitas udara, dan risiko terlambat.
+              Klik baris moda untuk rincian CO₂, PM2.5, &amp; penalti DSS.
             </p>
           </div>
 
@@ -231,8 +231,7 @@ export default function ResultsGrid({
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 self-start sm:self-center shrink-0">
               <Check className="w-3.5 h-3.5 text-emerald-400" />
               <span>
-                Rekomendasi utama:{' '}
-                <strong className="text-zinc-50 font-semibold">{winnerOption.mode}</strong>
+                Terbaik: <strong className="text-zinc-50 font-semibold">{winnerOption.mode}</strong>
               </span>
             </div>
           )}
@@ -342,28 +341,25 @@ export default function ResultsGrid({
                     <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-5 pl-12 sm:pl-0">
                       <div className="text-left sm:text-right">
                         <span className="block text-[10px] uppercase tracking-wider text-zinc-500">
-                          Estimasi
+                          Durasi
                         </span>
-                        <span className="text-base sm:text-lg font-semibold text-zinc-50 tabular-nums">
+                        <span className="font-mono text-base sm:text-lg font-semibold text-zinc-50 tabular-nums">
                           {formatDuration(durVal)}
                         </span>
                       </div>
 
                       <div className="text-left sm:text-right">
                         <span className="block text-[10px] uppercase tracking-wider text-zinc-500">
-                          Risiko Telat
+                          Risiko
                         </span>
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 mt-0.5 rounded-md border text-xs font-medium tabular-nums ${lateTone.badge}`}
+                          className={`inline-flex items-center px-2 py-0.5 mt-0.5 rounded-md border font-mono text-xs font-medium tabular-nums ${lateTone.badge}`}
                         >
                           {Math.round(pLateVal * 100)}%
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1 text-xs text-zinc-500 shrink-0">
-                        <span className="hidden lg:inline">
-                          {isExpanded ? 'Tutup' : 'Detail'}
-                        </span>
                         <ChevronDown
                           className={`w-4 h-4 transition-transform duration-300 ${
                             isExpanded ? 'rotate-180 text-emerald-400' : 'text-zinc-500'

@@ -13,7 +13,7 @@ export default function SideNavRail({ activeSection, onNavigate }) {
   return (
     <aside
       aria-label="Navigasi Kartu Halaman"
-      className="hidden lg:flex fixed right-4 xl:right-5 top-1/2 -translate-y-1/2 z-[1050] flex-col items-end"
+      className="hidden md:flex fixed right-2.5 lg:right-4 xl:right-5 top-1/2 -translate-y-1/2 z-[1050] flex-col items-end"
     >
       <div className="relative flex flex-col items-end gap-2.5 pr-3">
         {/* Vertical deck track + GPU sliding active pill */}
@@ -49,7 +49,7 @@ export default function SideNavRail({ activeSection, onNavigate }) {
                 {page.label}
               </span>
               <span
-                className={`font-mono text-[10px] tabular-nums transition-all duration-300 ${
+                className={`hidden lg:inline font-mono text-[10px] tabular-nums transition-all duration-300 ${
                   isActive
                     ? 'text-emerald-400 font-semibold scale-105'
                     : 'text-zinc-600 group-hover:text-zinc-300'

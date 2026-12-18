@@ -33,7 +33,11 @@ async def analyze_commute(req: AnalyzeCommuteRequest):
         )
         base_min = max(1.0, float(raw_base if raw_base is not None and float(raw_base) > 0 else 35.0))
 
-        weather = await WeatherService.get_live_weather(req.originCoords[0], req.originCoords[1])
+        weather = await WeatherService.get_live_weather(
+            req.originCoords[0],
+            req.originCoords[1],
+            departure_time=req.departureTime,
+        )
         origin_name = active_route.get("origin_name") or f"{req.originCoords[0]:.4f}, {req.originCoords[1]:.4f}"
         dest_name = active_route.get("dest_name") or f"{req.destCoords[0]:.4f}, {req.destCoords[1]:.4f}"
 

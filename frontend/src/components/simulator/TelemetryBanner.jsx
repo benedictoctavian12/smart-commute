@@ -1,16 +1,23 @@
-import { Clock, CloudSun, Gauge, Lightbulb, Route } from 'lucide-react'
+import { Clock, CloudRain, CloudSun, Gauge, Lightbulb, Route } from 'lucide-react'
 import ScrollReveal from '../three/ScrollReveal'
 
 export default function TelemetryBanner({ summary }) {
   if (!summary) return null
 
+  const weather = summary.weather_live || {}
   const distanceKm = Number.isFinite(Number(summary.distance_km))
     ? Number(summary.distance_km)
     : 0
-  const weatherCondition = summary.weather_live?.condition || 'Data cuaca standar'
-  const weatherTemp = Number.isFinite(Number(summary.weather_live?.temp))
-    ? Number(summary.weather_live.temp)
+  const weatherCondition = weather.condition || 'Berawan Sebagian'
+  const weatherTemp = Number.isFinite(Number(weather.temp))
+    ? Number(weather.temp)
     : null
+  const rainMm = Number.isFinite(Number(weather.rain_mm ?? weather.precipitation))
+    ? Math.max(0, Number(weather.rain_mm ?? weather.precipitation))
+    : 0
+  const isRaining = Boolean(weather.is_raining || rainMm > 0.1)
+  const isFallback = Boolean(weather.is_fallback)
+  const forecastHour = weather.forecast_hour || null
   const savedMinutes = Number.isFinite(Number(summary.optimal_window?.saved_minutes))
     ? Math.max(0, Math.round(Number(summary.optimal_window.saved_minutes)))
     : 0
@@ -26,48 +33,63 @@ export default function TelemetryBanner({ summary }) {
           {/* 1. Jarak Rute */}
           <div className="p-4 sm:px-5 space-y-1">
             <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
-              <span>Jarak Rute</span>
+              <span>Jarak</span>
               <Route className="w-3.5 h-3.5 text-zinc-500" />
             </div>
-            <p className="text-xl sm:text-2xl font-semibold text-zinc-50 tabular-nums tracking-tight">
+            <p className="font-mono text-xl sm:text-2xl font-semibold text-zinc-50 tabular-nums tracking-tight">
               {distanceKm}{' '}
               <span className="text-xs font-normal text-zinc-400">km</span>
             </p>
-            <p className="text-[11px] text-zinc-500">Koridor perjalanan aktif</p>
+            <p className="text-[11px] text-zinc-500">Koridor aktif</p>
           </div>
 
           {/* 2. Keberangkatan */}
           <div className="p-4 sm:px-5 space-y-1">
             <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
-              <span>Jadwal Berangkat</span>
+              <span>Berangkat</span>
               <Clock className="w-3.5 h-3.5 text-zinc-500" />
             </div>
-            <p className="text-xl sm:text-2xl font-semibold text-zinc-50 tabular-nums tracking-tight">
+            <p className="font-mono text-xl sm:text-2xl font-semibold text-zinc-50 tabular-nums tracking-tight">
               {summary.planned_departure || '--:--'}
             </p>
-            <p className="text-[11px] text-zinc-500">
+            <p className="text-[11px] text-zinc-500 truncate">
               {summary.day_status || 'Hari Kerja'}
             </p>
           </div>
 
-          {/* 3. Cuaca */}
+          {/* 3. Cuaca Dinamis Per Jam (WMO + rain_mm) */}
           <div className="p-4 sm:px-5 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
-              <span>Cuaca Terkini</span>
-              <CloudSun className="w-3.5 h-3.5 text-zinc-500" />
+            <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-zinc-400">
+              <span className="truncate">
+                {forecastHour ? `Cuaca ${forecastHour}` : 'Cuaca'}
+              </span>
+              {isRaining ? (
+                <CloudRain className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              ) : (
+                <CloudSun className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              )}
             </div>
-            <p className="text-sm sm:text-base font-semibold leading-snug pt-0.5 text-zinc-100">
+            <p
+              className={`text-sm sm:text-[15px] font-semibold leading-snug pt-0.5 ${
+                isFallback
+                  ? 'text-amber-300'
+                  : isRaining
+                    ? 'text-amber-200'
+                    : 'text-zinc-100'
+              }`}
+            >
               {weatherCondition}
             </p>
-            <p className="text-[11px] text-zinc-400 tabular-nums">
-              Suhu {weatherTemp ?? 28}°C
+            <p className="font-mono text-[11px] text-zinc-400 tabular-nums">
+              {weatherTemp ?? 28}°C
+              {rainMm > 0 ? ` • ${rainMm.toFixed(1)} mm` : isFallback ? ' • Offline' : ' • 0.0 mm'}
             </p>
           </div>
 
           {/* 4. Kondisi Lalu Lintas */}
           <div className="p-4 sm:px-5 space-y-1">
             <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
-              <span>Kondisi Lalu Lintas</span>
+              <span>Lalu Lintas</span>
               <Gauge
                 className={`w-3.5 h-3.5 ${
                   isMacet ? 'text-amber-400' : 'text-emerald-400'
@@ -75,7 +97,7 @@ export default function TelemetryBanner({ summary }) {
               />
             </div>
             <p
-              className={`text-sm sm:text-base font-semibold leading-snug pt-0.5 ${
+              className={`text-sm sm:text-[15px] font-semibold leading-snug pt-0.5 ${
                 isMacet ? 'text-amber-300' : 'text-emerald-300'
               }`}
             >
@@ -94,31 +116,26 @@ export default function TelemetryBanner({ summary }) {
                   }`}
                 />
               </span>
-              <span>{summary.traffic_status || 'Terpantau lancar'}</span>
+              <span>{summary.traffic_status || 'Lancar'}</span>
             </div>
           </div>
         </div>
 
-        {/* Integrated Departure Recommendation Bar */}
+        {/* Compact Departure Advice Strip */}
         {summary.optimal_window && (
-          <div className="px-4 py-3.5 sm:px-5 bg-[#101318] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start sm:items-center gap-3 min-w-0">
-              <div className="p-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 shrink-0 mt-0.5 sm:mt-0">
-                <Lightbulb className="w-4 h-4" />
+          <div className="px-4 py-3 sm:px-5 bg-[#101318] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="p-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 shrink-0">
+                <Lightbulb className="w-3.5 h-3.5" />
               </div>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-zinc-100">
-                  Saran Waktu Berangkat
-                </p>
-                <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
-                  {summary.optimal_window.advice || '-'}
-                </p>
-              </div>
+              <p className="text-xs text-zinc-300 leading-snug">
+                {summary.optimal_window.advice || '-'}
+              </p>
             </div>
 
             {savedMinutes > 0 && (
-              <span className="self-start sm:self-center px-3 py-1 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-medium tabular-nums whitespace-nowrap">
-                Hemat ~{savedMinutes} menit
+              <span className="self-start sm:self-center px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-[11px] font-medium tabular-nums whitespace-nowrap">
+                Hemat ~{savedMinutes} mnt
               </span>
             )}
           </div>

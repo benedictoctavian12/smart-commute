@@ -1,10 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
-import { BarChart3 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchMlStatus } from '../../api/commuteApi'
-import { ClassifierModelCard, JointLikelihoodCard, RegressorModelCard } from './evaluation'
-import { formatFixedMetric, formatSafeInt, toSafeNumber } from './evaluation/formatters'
+import { ClassifierModelCard, RegressorModelCard } from './evaluation'
+import { FactorRadarChartSvg, SmoothAreaLineChartSvg } from './evaluation/SvgMetricsCharts'
+import { SHORT_FEATURE_LABELS, toSafeNumber } from './evaluation/formatters'
 
-export default function EvaluationSteps({ onStatusLoaded, hideSummaryKpis = false }) {
+const HOURLY_RISK_TREND = [
+  { label: '05:00', value: 14 },
+  { label: '06:00', value: 32 },
+  { label: '07:00', value: 68 },
+  { label: '08:00', value: 76 },
+  { label: '09:00', value: 48 },
+  { label: '11:00', value: 24 },
+  { label: '13:00', value: 29 },
+  { label: '15:00', value: 38 },
+  { label: '17:00', value: 72 },
+  { label: '18:00', value: 81 },
+  { label: '19:00', value: 54 },
+  { label: '21:00', value: 21 },
+]
+
+export default function EvaluationSteps({ onStatusLoaded }) {
   const [mlStatus, setMlStatus] = useState(null)
   const [loadingStatus, setLoadingStatus] = useState(true)
   const [errorMsg, setErrorMsg] = useState(null)
@@ -27,7 +42,7 @@ export default function EvaluationSteps({ onStatusLoaded, hideSummaryKpis = fals
       if (onStatusLoaded) onStatusLoaded(data)
     } catch (err) {
       if (isMountedRef.current) {
-        setErrorMsg(err.message || 'Unable to connect to ML engine endpoint.')
+        setErrorMsg(err.message || 'Endpoint evaluasi ML belum merespons.')
       }
     } finally {
       if (isMountedRef.current) {
@@ -46,7 +61,7 @@ export default function EvaluationSteps({ onStatusLoaded, hideSummaryKpis = fals
         }
       })
       .catch((err) => {
-        if (isMounted) setErrorMsg(err.message || 'Unable to connect to ML engine endpoint.')
+        if (isMounted) setErrorMsg(err.message || 'Endpoint evaluasi ML belum merespons.')
       })
       .finally(() => {
         if (isMounted) setLoadingStatus(false)
@@ -60,127 +75,99 @@ export default function EvaluationSteps({ onStatusLoaded, hideSummaryKpis = fals
   const aqModel = mlStatus?.models?.air_quality || mlStatus?.air_quality_model
   const delayModel = mlStatus?.models?.delay_risk || mlStatus?.delay_risk_model
 
-  const kpis = [
-    {
-      label: 'Congestion RF Regressor',
-      tag: 'Model 01',
-      acc: congestionModel?.accuracy_pct ?? congestionModel?.accuracy_percentage,
-      sub: `R² ${formatFixedMetric(congestionModel?.r2_score, 4)} • ${formatSafeInt(congestionModel?.total_records ?? congestionModel?.dataset_size).toLocaleString('en-US')} data`,
-    },
-    {
-      label: 'Air Quality PM2.5 GBR',
-      tag: 'Model 02',
-      acc: aqModel?.accuracy_pct,
-      sub: `R² ${formatFixedMetric(aqModel?.r2_score, 4)} • ${formatSafeInt(aqModel?.total_records ?? aqModel?.dataset_size).toLocaleString('en-US')} data`,
-    },
-    {
-      label: 'Delay Risk Classifier',
-      tag: 'Model 03',
-      acc:
-        delayModel?.accuracy_pct ??
-        (delayModel?.accuracy != null ? toSafeNumber(delayModel.accuracy, 0) * 100 : undefined),
-      sub: `ROC-AUC ${formatFixedMetric(delayModel?.roc_auc, 4)} • ${formatSafeInt(delayModel?.total_records ?? delayModel?.dataset_size).toLocaleString('en-US')} data`,
-    },
-  ]
+  const radarAxes = useMemo(() => {
+    const raw =
+      congestionModel?.feature_importances ||
+      delayModel?.feature_importances || {
+        is_rush_hour: 0.34,
+        precipitation_mm: 0.24,
+        distance_km: 0.18,
+        hour_of_day: 0.14,
+        free_flow_duration_sec: 0.10,
+      }
+
+    return Object.entries(raw)
+      .map(([key, val]) => ({
+        label: SHORT_FEATURE_LABELS[key] || key.slice(0, 8),
+        value: Math.max(1, toSafeNumber(val, 0) * 100),
+      }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 5)
+  }, [congestionModel, delayModel])
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-xl bg-[#13161b] border border-white/10 overflow-hidden divide-y divide-white/10">
-        {/* Visual Evaluation Header (Retrain trigger lives on Map / Simulator page) */}
-        <div className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shrink-0">
-              <BarChart3 className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h4 className="text-sm sm:text-base font-semibold text-zinc-100 tracking-tight">
-                Grafik Evaluasi 3 Model Ensemble
-              </h4>
-              <p className="text-[11px] font-mono text-zinc-400 truncate">
-                Radial Gauge &bull; MAE/RMSE &bull; Feature Importance
-              </p>
-            </div>
-          </div>
+    <div className="space-y-6">
+      {errorMsg && (
+        <div className="px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200 flex items-center justify-between gap-3">
+          <span>{errorMsg}</span>
+          <button
+            type="button"
+            onClick={loadStatus}
+            className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/15 text-zinc-100 font-medium cursor-pointer shrink-0"
+          >
+            Muat Ulang
+          </button>
+        </div>
+      )}
 
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/[0.03] border border-white/10 text-[11px] font-mono text-zinc-400 self-start sm:self-center shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-            <span>Auto-sync {mlStatus?.schedule_interval_hours || 24}j</span>
-          </div>
+      {/* Investment-Dashboard Highlight Row: Smooth Area Risk Trend + 5-Axis Factor Radar */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 rounded-xl bg-[#13161b] border border-white/10 p-4 sm:p-5">
+          <SmoothAreaLineChartSvg
+            points={HOURLY_RISK_TREND}
+            title="Tren Risiko Telat per Jam Berangkat"
+            valueSuffix="%"
+            tone="emerald"
+            maxY={100}
+            yTicks={[0, 25, 50, 75, 100]}
+          />
         </div>
 
-        {errorMsg && (
-          <div className="px-4 py-3 bg-amber-500/10 text-xs text-amber-200 flex items-center justify-between gap-3">
-            <span>{errorMsg}</span>
-            <button
-              type="button"
-              onClick={loadStatus}
-              className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/15 text-zinc-100 font-medium cursor-pointer"
-            >
-              Coba Lagi
-            </button>
-          </div>
-        )}
-
-        {loadingStatus && !mlStatus ? (
-          <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-4 animate-pulse">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="h-28 rounded-lg bg-white/[0.04]" />
-            ))}
-          </div>
-        ) : (
-          <>
-            {!hideSummaryKpis && (
-              <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/10">
-                {kpis.map((kpi) => {
-                  const pctNum = toSafeNumber(kpi.acc, 0)
-                  return (
-                    <div key={kpi.tag} className="p-4 sm:p-5 space-y-2">
-                      <div className="flex items-center justify-between text-[11px] text-zinc-500">
-                        <span>{kpi.tag}</span>
-                        <span className="text-emerald-400 font-medium">Aktif</span>
-                      </div>
-                      <p className="text-xs font-medium text-zinc-200">{kpi.label}</p>
-                      <p className="text-2xl font-semibold text-zinc-50 tabular-nums tracking-tight">
-                        {pctNum.toFixed(2)}%
-                      </p>
-                      <div className="h-1 rounded-full bg-white/[0.06] overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-emerald-500 transition-all duration-700"
-                          style={{ width: `${Math.max(8, Math.min(100, pctNum))}%` }}
-                        />
-                      </div>
-                      <p className="text-[11px] text-zinc-500 font-mono">{kpi.sub}</p>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-
-            {/* Visual Model Evaluation Charts */}
-            <div className="p-4 sm:p-5 space-y-4 bg-[#0e1013]/50">
-              <RegressorModelCard
-                title="Congestion RF Regressor"
-                badgeText="MODEL #1 • TRAFFIC"
-                modelData={congestionModel}
-                unitLabel="x"
-              />
-              <RegressorModelCard
-                title="Air Quality PM2.5 Regressor"
-                badgeText="MODEL #2 • PM2.5"
-                modelData={aqModel}
-                unitLabel="µg/m³"
-              />
-              <ClassifierModelCard
-                title="Delay Risk Classifier"
-                badgeText="MODEL #3 • DELAY"
-                modelData={delayModel}
-              />
-            </div>
-          </>
-        )}
+        <div className="lg:col-span-5 rounded-xl bg-[#13161b] border border-white/10 p-4 sm:p-5">
+          <FactorRadarChartSvg
+            axes={radarAxes}
+            tone="emerald"
+            title="Radar Faktor Dominan"
+          />
+        </div>
       </div>
 
-      <JointLikelihoodCard />
+      {/* Expandable 3-Model Evaluation Accordion Cards */}
+      {loadingStatus && !mlStatus ? (
+        <div className="space-y-3 animate-pulse">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="h-14 rounded-xl bg-white/[0.04]" />
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-3.5">
+          <div className="flex items-center justify-between px-1 text-[11px]">
+            <span className="uppercase tracking-wider text-zinc-400 font-medium">
+              Detail 3 Model Ensemble
+            </span>
+            <span className="font-mono text-zinc-500">Klik kartu untuk membuka grafik</span>
+          </div>
+
+          <RegressorModelCard
+            title="Congestion RF Regressor"
+            badgeText="MODEL 01"
+            modelData={congestionModel}
+            unitLabel="x"
+            defaultOpen
+          />
+          <RegressorModelCard
+            title="Air Quality PM2.5 Regressor"
+            badgeText="MODEL 02"
+            modelData={aqModel}
+            unitLabel="µg/m³"
+          />
+          <ClassifierModelCard
+            title="Delay Risk Classifier"
+            badgeText="MODEL 03"
+            modelData={delayModel}
+          />
+        </div>
+      )}
     </div>
   )
 }

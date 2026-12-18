@@ -3,23 +3,26 @@ import { ArrowUpRight, Clock, CloudSun, Compass } from 'lucide-react'
 const FEATURES = [
   {
     id: 'compare',
-    title: 'Bandingkan 3 Moda Sekaligus',
-    desc: 'Lihat estimasi waktu dan keandalan KRL, sepeda motor, serta mobil pribadi pada rute yang sama.',
-    actionLabel: 'Buka simulator',
+    tag: '3 MODA',
+    title: 'KRL • Motor • Mobil',
+    desc: 'Durasi, CO₂, & risiko telat dalam satu koridor.',
+    actionLabel: 'Buka peta',
     Icon: Compass,
   },
   {
     id: 'weather',
-    title: 'Cuaca & Paparan Udara',
-    desc: 'Perhitungkan kondisi hujan, suhu sekitar, serta estimasi polusi udara sebelum Anda keluar rumah.',
+    tag: 'HOURLY WMO',
+    title: 'Cuaca & PM2.5 per Jam',
+    desc: 'Prakiraan hujan, suhu, & paparan udara sesuai jam berangkat.',
     actionLabel: 'Cek koridor',
     Icon: CloudSun,
   },
   {
     id: 'timing',
-    title: 'Saran Waktu Berangkat',
-    desc: 'Ketahui jam keluar yang paling efisien agar tiba tepat waktu tanpa terburu-buru di jalan.',
-    actionLabel: 'Lihat cara kerja',
+    tag: 'ML + HMM',
+    title: 'Saran Jam Berangkat',
+    desc: 'Deteksi jendela berangkat paling efisien di luar jam puncak.',
+    actionLabel: 'Lihat grafik',
     Icon: Clock,
   },
 ]
@@ -37,11 +40,14 @@ export default function ModuleGrid({ onStart, onNavigateMethodology }) {
             key={item.id}
             type="button"
             onClick={handleClick}
-            className="group text-left p-5 sm:p-6 hover:bg-white/[0.025] transition-colors duration-200 cursor-pointer flex flex-col justify-between gap-4 focus:outline-none focus-visible:bg-white/[0.04]"
+            className="group text-left p-5 hover:bg-white/[0.025] transition-colors duration-200 cursor-pointer flex flex-col justify-between gap-4 focus:outline-none focus-visible:bg-white/[0.04]"
           >
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <IconComp className="w-4 h-4 text-emerald-400" />
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-wider text-emerald-400">
+                  <IconComp className="w-3.5 h-3.5" />
+                  <span>{item.tag}</span>
+                </span>
                 <ArrowUpRight className="w-4 h-4 text-zinc-600 group-hover:text-zinc-300 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </div>
               <h2 className="text-sm font-semibold text-zinc-100 tracking-tight">

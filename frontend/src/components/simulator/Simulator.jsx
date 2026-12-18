@@ -75,17 +75,17 @@ export default function Simulator(props) {
   return (
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-4 sm:space-y-5">
       {/* Compact Header agar ControlPanel + Peta + Panel ML muat nyaman dalam 1 layar desktop */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-        <div className="space-y-0.5">
-          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-emerald-400">
-            Simulasi Perjalanan
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-1.5">
+        <div className="flex items-baseline gap-2.5 flex-wrap">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-emerald-400">
+            Simulasi
           </p>
-          <h2 className="text-xl sm:text-2xl font-semibold text-zinc-50 tracking-tight">
-            Rencanakan rute &amp; bandingkan moda
+          <h2 className="text-lg sm:text-2xl font-bold text-zinc-50 tracking-tight">
+            Peta Rute &amp; Perbandingan Moda
           </h2>
         </div>
-        <p className="text-xs text-zinc-400 max-w-md sm:text-right">
-          Tentukan asal, tujuan, dan jadwal berangkat, lalu jalankan analisis untuk melihat rekomendasi 3 moda.
+        <p className="font-mono text-[11px] text-zinc-500">
+          KRL &bull; Motor &bull; Mobil
         </p>
       </header>
 
