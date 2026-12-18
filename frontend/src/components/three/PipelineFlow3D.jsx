@@ -53,7 +53,11 @@ export default function PipelineFlow3D({ mlStatus }) {
   const [hoveredId, setHoveredId] = useState(null)
 
   const inspectedId = hoveredId || selectedId
-  const activeStage = PIPELINE_STAGES.find((s) => s.id === inspectedId) || PIPELINE_STAGES[2]
+  const activeStageIdx = Math.max(
+    0,
+    PIPELINE_STAGES.findIndex((s) => s.id === inspectedId)
+  )
+  const activeStage = PIPELINE_STAGES[activeStageIdx] || PIPELINE_STAGES[2]
 
   const congestionAcc = mlStatus?.models?.congestion?.accuracy_pct ?? mlStatus?.accuracy_pct
   const aqAcc = mlStatus?.models?.air_quality?.accuracy_pct
@@ -77,24 +81,24 @@ export default function PipelineFlow3D({ mlStatus }) {
             RF{' '}
             <strong className="text-emerald-400">
               {congestionAcc != null && Number.isFinite(Number(congestionAcc))
-                ? `${Number(congestionAcc).toFixed(1)}%`
-                : '98.4%'}
+                ? `${Number(congestionAcc).toFixed(2)}%`
+                : '98.27%'}
             </strong>
           </span>
           <span>
             AQ{' '}
             <strong className="text-emerald-400">
               {aqAcc != null && Number.isFinite(Number(aqAcc))
-                ? `${Number(aqAcc).toFixed(1)}%`
-                : '99.6%'}
+                ? `${Number(aqAcc).toFixed(2)}%`
+                : '99.55%'}
             </strong>
           </span>
           <span>
             Delay{' '}
             <strong className="text-amber-400">
               {delayAcc != null && Number.isFinite(Number(delayAcc))
-                ? `${Number(delayAcc).toFixed(1)}%`
-                : '97.6%'}
+                ? `${Number(delayAcc).toFixed(2)}%`
+                : '97.36%'}
             </strong>
           </span>
         </div>
@@ -129,7 +133,13 @@ export default function PipelineFlow3D({ mlStatus }) {
           />
         </svg>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
+        <div className="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
+          {/* Desktop Sliding Stage Focus Bar */}
+          <span
+            aria-hidden="true"
+            className="tab-indicator-ease hidden lg:block pointer-events-none absolute top-0 left-0 h-[2px] w-1/4 bg-emerald-400 z-10"
+            style={{ transform: `translate3d(${activeStageIdx * 100}%, 0, 0)` }}
+          />
           {PIPELINE_STAGES.map((stage) => {
             const IconComp = stage.Icon
             const isActive = inspectedId === stage.id

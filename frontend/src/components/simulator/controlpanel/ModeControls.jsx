@@ -35,8 +35,8 @@ export default function ModeControls({
             {/* GPU Sliding Pill */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-md bg-emerald-500/15 border border-emerald-500/35 transition-transform duration-300 ease-out"
-              style={{ transform: `translateX(${activeIdx * 100}%)` }}
+              className="tab-indicator-ease pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-md bg-emerald-500/15 border border-emerald-500/35"
+              style={{ transform: `translate3d(${activeIdx * 100}%, 0, 0)` }}
             />
             {MODE_OPTIONS.map((item) => {
               const IconComp = item.Icon
@@ -48,11 +48,15 @@ export default function ModeControls({
                   role="radio"
                   aria-checked={isSelected}
                   onClick={() => setSelectedMode(item.value)}
-                  className={`relative z-10 inline-flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                    isSelected ? 'text-emerald-300' : 'text-zinc-400 hover:text-zinc-200'
+                  className={`relative z-10 inline-flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium rounded-md transition-all duration-200 cursor-pointer ${
+                    isSelected ? 'text-emerald-300 scale-[1.02]' : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  <IconComp className="w-3.5 h-3.5" />
+                  <IconComp
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                      isSelected ? 'scale-105' : ''
+                    }`}
+                  />
                   <span>{item.label}</span>
                 </button>
               )

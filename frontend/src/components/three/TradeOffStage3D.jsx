@@ -91,8 +91,8 @@ export default function TradeOffStage3D({
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/4)] rounded-md bg-white/[0.08] border border-white/10 transition-transform duration-300 ease-out"
-            style={{ transform: `translateX(${activeMetricIdx * 100}%)` }}
+            className="tab-indicator-ease pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/4)] rounded-md bg-white/[0.08] border border-white/10"
+            style={{ transform: `translate3d(${activeMetricIdx * 100}%, 0, 0)` }}
           />
           {METRIC_CONFIG.map((metric) => {
             const isActive = activeMetric === metric.key

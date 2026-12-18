@@ -58,17 +58,187 @@ body {
   background-color: #0e1013;
   background-image: radial-gradient(
     ellipse 65% 45% at 50% 0%,
-    rgba(16, 185, 129, 0.06),
+    rgba(16, 185, 129, 0.065),
     transparent 65%
   );
 }
 
 .theme-simulasi {
-  background-color: #0e1013;
+  background-color: #0f1216;
+  background-image:
+    radial-gradient(ellipse 60% 38% at 15% 18%, rgba(16, 185, 129, 0.045), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 88% 72%, rgba(148, 163, 184, 0.035), transparent 68%);
 }
 
 .theme-metodologi {
-  background-color: #0e1013;
+  background-color: #0d1014;
+  background-image:
+    radial-gradient(ellipse 58% 42% at 85% 20%, rgba(16, 185, 129, 0.05), transparent 66%),
+    radial-gradient(ellipse 50% 40% at 12% 85%, rgba(148, 163, 184, 0.035), transparent 65%);
+}
+
+/* Ambient Drifting Glow Orbs (Pure CSS GPU Transform) */
+.ambient-glow-orb {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform;
+}
+
+@keyframes ambientDrift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(26px, -16px, 0) scale(1.06);
+  }
+}
+
+@keyframes ambientDriftAlt {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-24px, 18px, 0) scale(0.95);
+  }
+}
+
+.animate-ambient-drift {
+  animation: ambientDrift 24s ease-in-out infinite;
+}
+
+.animate-ambient-drift-alt {
+  animation: ambientDriftAlt 29s ease-in-out infinite;
+}
+
+/* Signal Lattice Traveling Pulses */
+@keyframes signalSweep {
+  from {
+    stroke-dashoffset: 450;
+  }
+  to {
+    stroke-dashoffset: -450;
+  }
+}
+
+.animate-signal-sweep {
+  animation: signalSweep 16s linear infinite;
+}
+
+.animate-signal-sweep-reverse {
+  animation: signalSweep 21s linear infinite reverse;
+}
+
+.animate-signal-sweep-slow {
+  animation: signalSweep 25s linear infinite;
+}
+
+/* Lightweight Pure CSS preserve-3d Mini Accents (Zero WebGL) */
+.mini-3d-stage {
+  perspective: 720px;
+}
+
+.mini-3d-gyro-outer {
+  position: relative;
+  transform-style: preserve-3d;
+  animation: miniGyroOuter 28s linear infinite;
+}
+
+.mini-3d-gyro-inner {
+  transform-style: preserve-3d;
+  animation: miniGyroInner 19s linear infinite;
+}
+
+.mini-3d-octahedron {
+  position: relative;
+  transform-style: preserve-3d;
+  animation: miniOctaSpin 24s linear infinite;
+}
+
+.mini-3d-orbit-spin {
+  animation: miniOrbitSpin 18s linear infinite;
+}
+
+@keyframes miniGyroOuter {
+  0% {
+    transform: rotateX(56deg) rotateY(-18deg) rotateZ(0deg);
+  }
+  50% {
+    transform: rotateX(48deg) rotateY(18deg) rotateZ(180deg);
+  }
+  100% {
+    transform: rotateX(56deg) rotateY(-18deg) rotateZ(360deg);
+  }
+}
+
+@keyframes miniGyroInner {
+  0% {
+    transform: rotateX(65deg) rotateY(0deg);
+  }
+  100% {
+    transform: rotateX(65deg) rotateY(360deg);
+  }
+}
+
+@keyframes miniOctaSpin {
+  0% {
+    transform: rotateX(22deg) rotateY(0deg) rotateZ(6deg);
+  }
+  100% {
+    transform: rotateX(22deg) rotateY(360deg) rotateZ(6deg);
+  }
+}
+
+@keyframes miniOrbitSpin {
+  from {
+    transform: rotateZ(0deg);
+  }
+  to {
+    transform: rotateZ(360deg);
+  }
+}
+
+/* Section Divider Line-Draw + Pulse Sweep on Viewport Entry */
+.section-rule-line {
+  transform: scaleX(0);
+  transform-origin: center;
+  opacity: 0.3;
+  transition:
+    transform 760ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 500ms ease;
+}
+
+.section-rule-track[data-drawn="true"] .section-rule-line {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+.section-rule-pulse {
+  transform: translate3d(-120%, 0, 0);
+  opacity: 0;
+}
+
+@keyframes rulePulseSweep {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  82% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate3d(950%, 0, 0);
+    opacity: 0;
+  }
+}
+
+.section-rule-track[data-drawn="true"] .section-rule-pulse {
+  animation: rulePulseSweep 1.35s cubic-bezier(0.22, 1, 0.36, 1) 180ms 1 forwards;
 }
 
 /* Editorial clip-path + vertical glide reveal (GPU-accelerated) */
@@ -211,6 +381,47 @@ body {
   color: #a1a1aa !important;
 }
 
+/* Smooth Scale Focus for Mode Comparison Rows & Sliding Indicators */
+.row-focus-scale {
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms ease,
+    border-color 220ms ease;
+}
+
+.row-focus-scale:hover {
+  transform: scale(1.006);
+}
+
+.tab-indicator-ease {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Respect Lite Mode (pauses ambient loops, 3D spins, and sweep effects) */
+[data-lite-mode="true"] .animate-live-breath,
+[data-lite-mode="true"] .animate-route-stream,
+[data-lite-mode="true"] .animate-route-stream-slow,
+[data-lite-mode="true"] .animate-ambient-drift,
+[data-lite-mode="true"] .animate-ambient-drift-alt,
+[data-lite-mode="true"] .animate-signal-sweep,
+[data-lite-mode="true"] .animate-signal-sweep-reverse,
+[data-lite-mode="true"] .animate-signal-sweep-slow,
+[data-lite-mode="true"] .mini-3d-gyro-outer,
+[data-lite-mode="true"] .mini-3d-gyro-inner,
+[data-lite-mode="true"] .mini-3d-octahedron,
+[data-lite-mode="true"] .mini-3d-orbit-spin,
+[data-lite-mode="true"] .pipeline-flow-line,
+[data-lite-mode="true"] .pipeline-flow-line-reverse,
+[data-lite-mode="true"] .section-rule-pulse {
+  animation: none !important;
+}
+
+[data-lite-mode="true"] .section-rule-line {
+  transform: scaleX(1) !important;
+  opacity: 1 !important;
+  transition: none !important;
+}
+
 /* Respect prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -219,9 +430,24 @@ body {
   .animate-live-breath,
   .animate-route-stream,
   .animate-route-stream-slow,
+  .animate-ambient-drift,
+  .animate-ambient-drift-alt,
+  .animate-signal-sweep,
+  .animate-signal-sweep-reverse,
+  .animate-signal-sweep-slow,
+  .mini-3d-gyro-outer,
+  .mini-3d-gyro-inner,
+  .mini-3d-octahedron,
+  .mini-3d-orbit-spin,
   .pipeline-flow-line,
-  .pipeline-flow-line-reverse {
+  .pipeline-flow-line-reverse,
+  .section-rule-pulse {
     animation: none !important;
+  }
+  .section-rule-line {
+    transform: scaleX(1) !important;
+    opacity: 1 !important;
+    transition: none !important;
   }
   .reveal-hidden,
   .reveal-visible {
@@ -231,10 +457,13 @@ body {
     transition: none !important;
   }
   .disclosure-grid,
-  .focus-lift {
+  .focus-lift,
+  .row-focus-scale,
+  .tab-indicator-ease {
     transition: none !important;
   }
-  .focus-lift:hover {
+  .focus-lift:hover,
+  .row-focus-scale:hover {
     transform: none !important;
   }
 }

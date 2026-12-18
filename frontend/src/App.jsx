@@ -1,20 +1,38 @@
 import { useCallback, useEffect, useState } from 'react'
 import Navbar from './components/layout/Navbar'
 import SideNavRail from './components/layout/SideNavRail'
+import {
+  CorridorDriftBackdrop,
+  SectionRule,
+  SignalLatticeBackdrop,
+} from './components/layout/SectionBackdrops'
 import Home from './components/home/Home'
 import Simulator from './components/simulator/Simulator'
 import Methodology from './components/methodology/Methodology'
 import GlassyLoader from './components/layout/GlassyLoader'
 import LiteModeProvider from './components/three/LiteModeProvider'
+import { useLiteMode } from './components/three/use3DPerformance'
 import { useCommuteSimulator } from './hooks/UseCommuteSimulator'
 
 const SECTION_IDS = ['beranda', 'simulasi', 'metodologi']
 
-function SectionRule() {
+function LiteModeToggle() {
+  const { liteMode, toggleLiteMode } = useLiteMode()
   return (
-    <div aria-hidden="true" className="w-full max-w-6xl mx-auto px-4 sm:px-6">
-      <div className="h-px w-full bg-white/10" />
-    </div>
+    <button
+      type="button"
+      onClick={toggleLiteMode}
+      aria-pressed={liteMode}
+      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-white/10 bg-[#13161b] hover:bg-[#181c22] text-[11px] text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+      title="Aktifkan Lite Mode untuk menonaktifkan animasi latar belakang"
+    >
+      <span
+        className={`w-1.5 h-1.5 rounded-full ${
+          liteMode ? 'bg-zinc-500' : 'bg-emerald-400 animate-live-breath'
+        }`}
+      />
+      <span>{liteMode ? 'Lite Mode: Aktif' : 'Animasi Latar: Aktif'}</span>
+    </button>
   )
 }
 
@@ -114,31 +132,7 @@ export default function App() {
 
           {/* SECTION 02: SIMULASI RUTE & PERBANDINGAN */}
           <section id="simulasi" className="theme-simulasi scroll-mt-14 relative py-12 sm:py-16 overflow-x-clip">
-            {/* Minimalist Thin SVG Route Lines Background (Calm Micro-Loop) */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 1200 320"
-              preserveAspectRatio="none"
-              className="pointer-events-none absolute inset-x-0 top-6 w-full h-[260px] opacity-[0.14]"
-            >
-              <path
-                d="M -40 240 C 240 165, 460 275, 740 170 S 1050 95, 1240 135"
-                fill="none"
-                stroke="#10b981"
-                strokeWidth="1.2"
-                strokeDasharray="10 18"
-                className="animate-route-stream"
-              />
-              <path
-                d="M -40 110 C 280 70, 520 185, 810 115 S 1060 175, 1240 75"
-                fill="none"
-                stroke="#ffffff"
-                strokeOpacity="0.35"
-                strokeWidth="1"
-                strokeDasharray="6 22"
-                className="animate-route-stream-slow"
-              />
-            </svg>
+            <CorridorDriftBackdrop />
 
             <div className="relative z-10">
               <Simulator {...simulator} />
@@ -149,6 +143,8 @@ export default function App() {
 
           {/* SECTION 03: CARA KERJA & METODOLOGI (PROGRESSIVE DISCLOSURE) */}
           <section id="metodologi" className="theme-metodologi scroll-mt-14 relative py-12 sm:py-16 overflow-x-clip">
+            <SignalLatticeBackdrop />
+
             <div className="relative z-10">
               <Methodology />
             </div>
@@ -156,11 +152,14 @@ export default function App() {
         </main>
 
         <footer className="w-full border-t border-white/10 bg-[#0e1013] py-8 px-4 sm:px-6">
-          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
+          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
             <p className="text-zinc-400">
               SmartCommute &mdash; Perencana Perjalanan Multimoda
             </p>
-            <p>&copy; 2026 SmartCommute</p>
+            <div className="flex items-center gap-4">
+              <LiteModeToggle />
+              <p>&copy; 2026 SmartCommute</p>
+            </div>
           </div>
         </footer>
       </div>

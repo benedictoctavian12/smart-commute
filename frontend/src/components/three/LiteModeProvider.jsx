@@ -4,20 +4,19 @@ import { LiteModeContext } from './liteModeContext'
 const STORAGE_KEY = 'smart_commute_lite_mode'
 
 function getInitialLiteMode() {
-  if (typeof window === 'undefined') return true
+  if (typeof window === 'undefined') return false
+  const reduced = Boolean(
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+  if (reduced) return true
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved === 'false') {
-      const reduced = Boolean(
-        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      )
-      return reduced
-    }
     if (saved === 'true') return true
+    if (saved === 'false') return false
   } catch {
     // Ignore storage errors
   }
-  return true
+  return false
 }
 
 export default function LiteModeProvider({ children }) {
@@ -42,6 +41,12 @@ export default function LiteModeProvider({ children }) {
   const toggleLiteMode = useCallback(() => {
     setLiteMode((prev) => !prev)
   }, [setLiteMode])
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.liteMode = liteMode ? 'true' : 'false'
+    }
+  }, [liteMode])
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return undefined

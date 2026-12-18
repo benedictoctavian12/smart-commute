@@ -65,8 +65,8 @@ export default function Navbar({ activeSection = 'beranda', onNavigate }) {
           })}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 left-0 h-[2px] w-1/3 px-4 transition-transform duration-300 ease-out"
-            style={{ transform: `translateX(${activeIndex * 100}%)` }}
+            className="tab-indicator-ease pointer-events-none absolute bottom-0 left-0 h-[2px] w-1/3 px-4"
+            style={{ transform: `translate3d(${activeIndex * 100}%, 0, 0)` }}
           >
             <span className="block h-full w-full rounded-full bg-emerald-500" />
           </span>

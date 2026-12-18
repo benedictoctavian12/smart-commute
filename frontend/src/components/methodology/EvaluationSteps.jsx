@@ -4,7 +4,7 @@ import { fetchMlStatus, triggerMlRetrain } from '../../api/commuteApi'
 import { ClassifierModelCard, JointLikelihoodCard, RegressorModelCard } from './evaluation'
 import { formatFixedMetric, formatSafeInt, toSafeNumber } from './evaluation/formatters'
 
-export default function EvaluationSteps({ onStatusLoaded }) {
+export default function EvaluationSteps({ onStatusLoaded, hideSummaryKpis = false }) {
   const [mlStatus, setMlStatus] = useState(null)
   const [loadingStatus, setLoadingStatus] = useState(true)
   const [retraining, setRetraining] = useState(false)
@@ -112,7 +112,10 @@ export default function EvaluationSteps({ onStatusLoaded }) {
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
               <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <span className="relative flex h-1.5 w-1.5 shrink-0">
+                  <span className="animate-live-breath absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
+                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-400" />
+                </span>
                 3 Model Aktif
               </span>
               <span className="text-zinc-600">&bull;</span>
@@ -158,31 +161,33 @@ export default function EvaluationSteps({ onStatusLoaded }) {
           </div>
         ) : (
           <>
-            {/* Unified 3-Column KPI Strip */}
-            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/10">
-              {kpis.map((kpi) => {
-                const pctNum = toSafeNumber(kpi.acc, 0)
-                return (
-                  <div key={kpi.tag} className="p-4 sm:p-5 space-y-2">
-                    <div className="flex items-center justify-between text-[11px] text-zinc-500">
-                      <span>{kpi.tag}</span>
-                      <span className="text-emerald-400 font-medium">Aktif</span>
+            {/* Unified 3-Column KPI Strip (optional when rendered inside Methodology teaser drawer) */}
+            {!hideSummaryKpis && (
+              <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/10">
+                {kpis.map((kpi) => {
+                  const pctNum = toSafeNumber(kpi.acc, 0)
+                  return (
+                    <div key={kpi.tag} className="p-4 sm:p-5 space-y-2">
+                      <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                        <span>{kpi.tag}</span>
+                        <span className="text-emerald-400 font-medium">Aktif</span>
+                      </div>
+                      <p className="text-xs font-medium text-zinc-200">{kpi.label}</p>
+                      <p className="text-2xl font-semibold text-zinc-50 tabular-nums tracking-tight">
+                        {pctNum.toFixed(2)}%
+                      </p>
+                      <div className="h-1 rounded-full bg-white/[0.06] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+                          style={{ width: `${Math.max(8, Math.min(100, pctNum))}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-zinc-500 font-mono">{kpi.sub}</p>
                     </div>
-                    <p className="text-xs font-medium text-zinc-200">{kpi.label}</p>
-                    <p className="text-2xl font-semibold text-zinc-50 tabular-nums tracking-tight">
-                      {pctNum.toFixed(2)}%
-                    </p>
-                    <div className="h-1 rounded-full bg-white/[0.06] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-emerald-500 transition-all duration-700"
-                        style={{ width: `${Math.max(8, Math.min(100, pctNum))}%` }}
-                      />
-                    </div>
-                    <p className="text-[11px] text-zinc-500 font-mono">{kpi.sub}</p>
-                  </div>
-                )
-              })}
-            </div>
+                  )
+                })}
+              </div>
+            )}
 
             {/* Detailed Model Evaluations */}
             <div className="p-4 sm:p-5 space-y-4 bg-[#0e1013]/50">

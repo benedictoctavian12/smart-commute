@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bike, Car, Check, ChevronDown, TrainFront } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowRight, Bike, Car, Check, ChevronDown, Sparkles, TrainFront } from 'lucide-react'
 import ScrollReveal from '../three/ScrollReveal'
 import TradeOffStage3D from '../three/TradeOffStage3D'
 import {
@@ -9,17 +9,48 @@ import {
   safeNum,
 } from '../three/tradeOffUtils'
 
+const PREVIEW_MODES = [
+  {
+    key: 'krl',
+    mode: 'KRL / Transit Rel',
+    summary: 'Koridor rel terjadwal dengan kestabilan waktu tinggi & jejak emisi CO₂ rendah.',
+    metricsHint: 'Emisi terendah • Stasiun terdekat',
+  },
+  {
+    key: 'motorcycle',
+    mode: 'Sepeda Motor',
+    summary: 'Fleksibel saat kepadatan puncak, namun lebih sensitif terhadap hujan & PM2.5.',
+    metricsHint: 'Responsif di kemacetan • Terpapar udara luar',
+  },
+  {
+    key: 'car',
+    mode: 'Mobil Pribadi',
+    summary: 'Kabin tertutup dari hujan & polusi, tetapi rentan penundaan di jam sibuk.',
+    metricsHint: 'Kenyamanan kabin • Sensitif bottleneck jalan',
+  },
+]
+
 function ModeIcon({ modeKey, className = 'w-4 h-4' }) {
   if (modeKey === 'krl') return <TrainFront className={className} />
   if (modeKey === 'motorcycle') return <Bike className={className} />
   return <Car className={className} />
 }
 
-export default function ResultsGrid({ results }) {
+export default function ResultsGrid({
+  results,
+  selectedMode = 'motorcycle',
+  routesPreview = [],
+  selectedRouteId = 0,
+  onAnalyze,
+  loading = false,
+}) {
   const [pinnedMode, setPinnedMode] = useState(null)
   const [hoveredMode, setHoveredMode] = useState(null)
   const [hoverExpandedMode, setHoverExpandedMode] = useState(null)
+  const [previewHovered, setPreviewHovered] = useState(null)
   const hoverTimerRef = useRef(null)
+  const rowRefs = useRef({})
+  const indicatorRef = useRef(null)
 
   useEffect(() => {
     return () => {
@@ -34,8 +65,198 @@ export default function ResultsGrid({ results }) {
     return ordered.length > 0 ? ordered : results
   }, [results])
 
-  if (orderedResults.length === 0) return null
+  const isPreview = orderedResults.length === 0
+  const activeRoute =
+    routesPreview?.find((r) => r.id === selectedRouteId) || routesPreview?.[0] || null
 
+  const winnerOption = orderedResults.find((opt) => opt.recommended) || orderedResults[0]
+  const expandedMode = pinnedMode || hoverExpandedMode
+  const activeSlideKey = hoveredMode || expandedMode || winnerOption?.key || MODE_ORDER[0]
+
+  const syncSlideIndicator = useCallback((targetKey) => {
+    const indicator = indicatorRef.current
+    const rowEl = rowRefs.current[targetKey]
+    if (!indicator || !rowEl) return
+    const topPos = rowEl.offsetTop + 18
+    indicator.style.transform = `translate3d(0, ${topPos}px, 0)`
+    indicator.style.opacity = '1'
+  }, [])
+
+  useEffect(() => {
+    if (isPreview) return undefined
+    const rafId = window.requestAnimationFrame(() => {
+      syncSlideIndicator(activeSlideKey)
+    })
+    return () => window.cancelAnimationFrame(rafId)
+  }, [isPreview, activeSlideKey, expandedMode, orderedResults, syncSlideIndicator])
+
+  // PREVIEW STATE (Before pressing "Analisis Rute")
+  if (isPreview) {
+    const activePreviewKey = previewHovered || selectedMode || 'krl'
+    const activePreviewIdx = Math.max(
+      0,
+      PREVIEW_MODES.findIndex((item) => item.key === activePreviewKey)
+    )
+
+    return (
+      <ScrollReveal>
+        <div className="rounded-xl bg-[#13161b] border border-white/[0.09] overflow-hidden divide-y divide-white/10">
+          {/* Preview Comparison Header */}
+          <div className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base sm:text-lg font-semibold text-zinc-50 tracking-tight">
+                Perbandingan KRL, Sepeda Motor &amp; Mobil Pribadi
+              </h3>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Ringkasan struktur perbandingan 3 moda utama untuk koridor yang Anda pilih di peta.
+              </p>
+            </div>
+
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/[0.08] border border-emerald-500/25 text-[11px] text-emerald-200/90 self-start lg:self-center">
+              <span className="relative flex h-1.5 w-1.5 shrink-0">
+                <span className="animate-live-breath absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
+                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-400" />
+              </span>
+              <span>
+                Preview &mdash; hasil lengkap akan terisi otomatis saat Anda menekan Analisis Rute
+              </span>
+            </div>
+          </div>
+
+          {/* 3 Preview Mode Rows with Sliding Accent Bar */}
+          <div
+            className="relative divide-y divide-white/10"
+            onMouseLeave={() => setPreviewHovered(null)}
+          >
+            {/* Smooth GPU Sliding Left Accent Pill */}
+            <div
+              aria-hidden="true"
+              className="tab-indicator-ease pointer-events-none absolute top-0 left-0 w-[2.5px] h-1/3 py-3 z-10"
+              style={{ transform: `translate3d(0, ${activePreviewIdx * 100}%, 0)` }}
+            >
+              <span className="block w-full h-full rounded-r-full bg-emerald-400/80" />
+            </div>
+
+            {PREVIEW_MODES.map((item) => {
+              const isSelected = selectedMode === item.key
+              const isFocused = activePreviewKey === item.key
+              const previewDuration =
+                isSelected && activeRoute?.duration_minutes != null
+                  ? `±${Math.round(Number(activeRoute.duration_minutes))} mnt`
+                  : '— mnt'
+
+              return (
+                <div
+                  key={item.key}
+                  onMouseEnter={() => setPreviewHovered(item.key)}
+                  className={`row-focus-scale px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    isFocused ? 'bg-white/[0.025]' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 ${
+                        isFocused ? 'scale-[1.06]' : ''
+                      } ${
+                        isSelected
+                          ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-300'
+                          : 'bg-white/[0.03] border-white/10 text-zinc-400'
+                      }`}
+                    >
+                      <ModeIcon modeKey={item.key} className="w-4 h-4" />
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm sm:text-[15px] font-semibold text-zinc-100">
+                          {item.mode}
+                        </span>
+                        {isSelected && (
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/12 border border-emerald-500/25 text-emerald-300 text-[10px] font-medium">
+                            Moda Dipilih
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">
+                        {item.summary}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Preview Metric Slots */}
+                  <div className="flex items-center justify-between sm:justify-end gap-5 sm:gap-6 pl-12 sm:pl-0 shrink-0">
+                    <div className="text-left sm:text-right">
+                      <span className="block text-[10px] uppercase tracking-wider text-zinc-500">
+                        Estimasi
+                      </span>
+                      <span
+                        className={`text-sm sm:text-base font-semibold tabular-nums ${
+                          isSelected && activeRoute?.duration_minutes != null
+                            ? 'text-zinc-200'
+                            : 'text-zinc-500'
+                        }`}
+                      >
+                        {previewDuration}
+                      </span>
+                    </div>
+
+                    <div className="text-left sm:text-right">
+                      <span className="block text-[10px] uppercase tracking-wider text-zinc-500">
+                        Risiko Telat
+                      </span>
+                      <span className="inline-flex items-center px-2 py-0.5 mt-0.5 rounded-md border border-white/10 bg-white/[0.03] text-zinc-500 text-xs font-medium tabular-nums">
+                        — %
+                      </span>
+                    </div>
+
+                    <div className="hidden md:block text-right min-w-[72px]">
+                      <span className="block text-[10px] uppercase tracking-wider text-zinc-500">
+                        CO₂ &amp; PM2.5
+                      </span>
+                      <span className="text-xs text-zinc-500 tabular-nums">Menunggu</span>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          {/* Preview Footer Strip with Quick Action */}
+          <div className="px-4 py-3.5 sm:px-5 bg-[#101318] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-xs text-zinc-400">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>
+                Termasuk grafik perbandingan metrik, penalti DSS, paparan PM2.5, serta rekomendasi moda terbaik.
+              </span>
+            </div>
+
+            {onAnalyze && (
+              <button
+                type="button"
+                onClick={onAnalyze}
+                disabled={loading}
+                className="focus-lift self-start sm:self-center inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 text-emerald-300 border border-emerald-500/30 text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                {loading ? (
+                  <>
+                    <span className="w-3 h-3 border-2 border-emerald-300/30 border-t-emerald-300 rounded-full animate-spin" />
+                    <span>Menghitung...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Jalankan Analisis Rute</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      </ScrollReveal>
+    )
+  }
+
+  // LIVE ANALYSIS RESULTS STATE
   const formatDuration = (totalMinutes) => {
     const rounded = Math.max(0, Math.round(safeNum(totalMinutes, 0)))
     if (rounded < 60) return `${rounded} menit`
@@ -45,15 +266,13 @@ export default function ResultsGrid({ results }) {
   }
 
   const selectedOption = orderedResults.find((opt) => opt.is_selected) || orderedResults[0]
-  const winnerOption = orderedResults.find((opt) => opt.recommended) || orderedResults[0]
 
   const maxCo2 = Math.max(...orderedResults.map((o) => safeNum(o.co2_grams, 0)), 1)
   const maxPm25 = Math.max(...orderedResults.map((o) => parsePm25(o.aqi_risk)), 1)
 
-  const expandedMode = pinnedMode || hoverExpandedMode
-
   const handleRowMouseEnter = (key) => {
     setHoveredMode(key)
+    syncSlideIndicator(key)
     if (pinnedMode) return
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
     hoverTimerRef.current = setTimeout(() => {
@@ -129,11 +348,18 @@ export default function ResultsGrid({ results }) {
           )}
         </div>
 
-        {/* Unified Mode Comparison Rows (Progressive Disclosure) */}
+        {/* Unified Mode Comparison Rows (Progressive Disclosure + Sliding Indicator) */}
         <div
-          className="divide-y divide-white/10"
+          className="relative divide-y divide-white/10"
           onMouseLeave={handleRowMouseLeave}
         >
+          {/* Smooth Sliding Left Indicator Pill */}
+          <span
+            ref={indicatorRef}
+            aria-hidden="true"
+            className="tab-indicator-ease pointer-events-none absolute top-0 left-0 w-[3px] h-9 rounded-r-full bg-emerald-400 z-10 opacity-0"
+          />
+
           {orderedResults.map((opt) => {
             const isWinner = Boolean(opt.recommended)
             const isSelected = Boolean(opt.is_selected)
@@ -167,12 +393,13 @@ export default function ResultsGrid({ results }) {
             return (
               <div
                 key={opt.key}
+                ref={(node) => {
+                  rowRefs.current[opt.key] = node
+                }}
                 onMouseEnter={() => handleRowMouseEnter(opt.key)}
-                className={`relative transition-colors duration-200 ${
-                  isWinner
-                    ? 'border-l-2 border-l-emerald-500 bg-emerald-500/[0.035]'
-                    : 'border-l-2 border-l-transparent'
-                } ${isHighlighted && !isWinner ? 'bg-white/[0.02]' : ''}`}
+                className={`row-focus-scale relative transition-colors duration-200 ${
+                  isWinner ? 'bg-emerald-500/[0.035]' : ''
+                } ${isHighlighted && !isWinner ? 'bg-white/[0.025]' : ''}`}
               >
                 {/* Surface Summary Row */}
                 <button
@@ -184,7 +411,7 @@ export default function ResultsGrid({ results }) {
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div
                       className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 ${
-                        isHighlighted ? 'scale-[1.05]' : ''
+                        isHighlighted ? 'scale-[1.07]' : ''
                       } ${
                         isWinner
                           ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'

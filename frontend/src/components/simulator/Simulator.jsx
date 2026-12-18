@@ -4,7 +4,18 @@ import TelemetryBanner from './TelemetryBanner'
 import ResultsGrid from './ResultsGrid'
 
 export default function Simulator(props) {
-  const { summary, results, errorMsg, handleAnalyze } = props
+  const {
+    summary,
+    results,
+    errorMsg,
+    handleAnalyze,
+    routesPreview,
+    selectedRouteId,
+    departureTime,
+    dayType,
+    selectedMode,
+    loading,
+  } = props
 
   return (
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
@@ -36,8 +47,22 @@ export default function Simulator(props) {
         onSelectRoute={props.setSelectedRouteId}
       />
 
-      {summary && <TelemetryBanner summary={summary} />}
-      {results && <ResultsGrid results={results} summary={summary} />}
+      <TelemetryBanner
+        summary={summary}
+        routesPreview={routesPreview}
+        selectedRouteId={selectedRouteId}
+        departureTime={departureTime}
+        dayType={dayType}
+      />
+      <ResultsGrid
+        results={results}
+        summary={summary}
+        selectedMode={selectedMode}
+        routesPreview={routesPreview}
+        selectedRouteId={selectedRouteId}
+        onAnalyze={handleAnalyze}
+        loading={loading}
+      />
     </div>
   )
 }
