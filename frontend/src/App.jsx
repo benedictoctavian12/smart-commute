@@ -10,28 +10,10 @@ import { useCommuteSimulator } from './hooks/UseCommuteSimulator'
 
 const SECTION_IDS = ['beranda', 'simulasi', 'metodologi']
 
-function SectionDivider({
-  tag,
-  glowClass = 'from-sky-400/60 via-emerald-400/60 to-teal-400/60',
-  bridgeClass = 'from-[#020617] via-[#04141d] to-[#020617]',
-  dotColor = 'bg-sky-400',
-}) {
+function SectionRule() {
   return (
-    <div
-      aria-hidden="true"
-      className={`relative py-6 overflow-hidden select-none bg-gradient-to-b ${bridgeClass}`}
-    >
-      <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 mx-auto w-[420px] h-16 bg-sky-500/10 blur-3xl rounded-full" />
-      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 flex items-center gap-4">
-        <div className={`flex-1 h-px bg-gradient-to-r ${glowClass} opacity-80`} />
-        <div className="flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-950/95 border border-slate-700/80 shadow-lg shadow-sky-500/10">
-          <span className={`w-1.5 h-1.5 rounded-full ${dotColor} animate-pulse`} />
-          <span className="text-[10px] font-mono tracking-widest uppercase text-slate-300">
-            {tag}
-          </span>
-        </div>
-        <div className={`flex-1 h-px bg-gradient-to-l ${glowClass} opacity-80`} />
-      </div>
+    <div aria-hidden="true" className="w-full max-w-6xl mx-auto px-4 sm:px-6">
+      <div className="h-px w-full bg-white/10" />
     </div>
   )
 }
@@ -44,7 +26,7 @@ export default function App() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setIsLoading(false)
-    }, 400)
+    }, 280)
     return () => clearTimeout(timer)
   }, [])
 
@@ -110,126 +92,76 @@ export default function App() {
 
   return (
     <LiteModeProvider>
-      <div className="min-h-screen w-full bg-slate-950 text-slate-100 flex flex-col font-sans antialiased selection:bg-sky-500/30">
+      <div className="min-h-screen w-full bg-[#0e1013] text-zinc-100 flex flex-col font-sans antialiased selection:bg-emerald-500/25 selection:text-emerald-200">
         <GlassyLoader
           isVisible={isLoading}
-          message="Menyiapkan Kanvas SmartCommute..."
+          message="Menyiapkan perencana rute..."
         />
 
-        <Navbar onNavigate={scrollToSection} />
+        <Navbar activeSection={activeSection} onNavigate={scrollToSection} />
         <SideNavRail activeSection={activeSection} onNavigate={scrollToSection} />
 
         <main className="flex-1 w-full">
-          {/* SECTION 01: BERANDA (Urban Night Theme) */}
-          <section id="beranda" className="snap-section theme-beranda scroll-mt-16 relative">
+          {/* SECTION 01: BERANDA */}
+          <section id="beranda" className="theme-beranda scroll-mt-14 relative overflow-x-clip">
             <Home
               onStart={() => scrollToSection('simulasi')}
               onNavigateMethodology={() => scrollToSection('metodologi')}
             />
           </section>
 
-          <SectionDivider
-            tag="01 → 02 • Command Center Simulasi & Trade-Off"
-            glowClass="from-sky-400/60 via-emerald-400/60 to-teal-400/60"
-            bridgeClass="from-[#020617] via-[#04171d] to-[#020617]"
-            dotColor="bg-emerald-400"
-          />
+          <SectionRule />
 
-          {/* SECTION 02: SIMULASI RUTE & TRADE-OFF (Command Center Theme) */}
-          <section id="simulasi" className="snap-section theme-simulasi scroll-mt-16 relative py-10 sm:py-14 overflow-x-clip">
-            {/* GPU-friendly breathing ambient glows */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-10 right-0 w-[460px] h-[290px] bg-teal-500/12 blur-[120px] rounded-full animate-ambient-breath"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-10 -left-16 w-[440px] h-[270px] bg-sky-500/12 blur-[120px] rounded-full animate-ambient-breath-alt"
-            />
-            {/* Lightweight animated SVG route contour overlay */}
+          {/* SECTION 02: SIMULASI RUTE & PERBANDINGAN */}
+          <section id="simulasi" className="theme-simulasi scroll-mt-14 relative py-12 sm:py-16 overflow-x-clip">
+            {/* Minimalist Thin SVG Route Lines Background (Calm Micro-Loop) */}
             <svg
               aria-hidden="true"
-              viewBox="0 0 1200 420"
+              viewBox="0 0 1200 320"
               preserveAspectRatio="none"
-              className="pointer-events-none absolute inset-x-0 top-12 w-full h-[360px] opacity-35"
+              className="pointer-events-none absolute inset-x-0 top-6 w-full h-[260px] opacity-[0.14]"
             >
               <path
-                d="M -40 310 C 210 210, 420 350, 680 220 S 1020 110, 1240 165"
+                d="M -40 240 C 240 165, 460 275, 740 170 S 1050 95, 1240 135"
                 fill="none"
-                stroke="#34d399"
-                strokeWidth="1.6"
-                strokeDasharray="10 14"
-                className="animate-route-flow"
+                stroke="#10b981"
+                strokeWidth="1.2"
+                strokeDasharray="10 18"
+                className="animate-route-stream"
               />
               <path
-                d="M -40 150 C 250 100, 480 230, 760 150 S 1060 220, 1240 90"
+                d="M -40 110 C 280 70, 520 185, 810 115 S 1060 175, 1240 75"
                 fill="none"
-                stroke="#38bdf8"
-                strokeWidth="1.4"
-                strokeDasharray="8 16"
-                className="animate-route-flow"
+                stroke="#ffffff"
+                strokeOpacity="0.35"
+                strokeWidth="1"
+                strokeDasharray="6 22"
+                className="animate-route-stream-slow"
               />
             </svg>
+
             <div className="relative z-10">
               <Simulator {...simulator} />
             </div>
           </section>
 
-          <SectionDivider
-            tag="02 → 03 • AI Lab Metodologi & Evaluasi"
-            glowClass="from-teal-400/60 via-indigo-400/65 to-violet-400/65"
-            bridgeClass="from-[#04091a] via-[#0c0a26] to-[#04091a]"
-            dotColor="bg-indigo-400"
-          />
+          <SectionRule />
 
-          {/* SECTION 03: METODOLOGI AI (AI Lab Theme) */}
-          <section id="metodologi" className="snap-section theme-metodologi scroll-mt-16 relative py-10 sm:py-14 overflow-x-clip">
-            {/* Slow drifting ambient glows */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 w-[580px] h-[310px] bg-indigo-500/14 blur-[135px] rounded-full animate-ambient-breath"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-12 right-6 w-[400px] h-[260px] bg-violet-500/12 blur-[130px] rounded-full animate-ambient-breath-alt"
-            />
-            {/* Lightweight animated SVG circuit pulse overlay */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 1200 360"
-              preserveAspectRatio="none"
-              className="pointer-events-none absolute inset-x-0 top-10 w-full h-[320px] opacity-35"
-            >
-              <path
-                d="M 0 90 H 240 L 310 150 H 620 L 690 90 H 980 L 1040 140 H 1200"
-                fill="none"
-                stroke="#818cf8"
-                strokeWidth="1.5"
-                strokeDasharray="12 18"
-                className="animate-circuit-flow"
-              />
-              <path
-                d="M 0 260 H 190 L 260 200 H 540 L 610 260 H 910 L 970 210 H 1200"
-                fill="none"
-                stroke="#a855f7"
-                strokeWidth="1.4"
-                strokeDasharray="10 20"
-                className="animate-circuit-flow"
-              />
-            </svg>
+          {/* SECTION 03: CARA KERJA & METODOLOGI (PROGRESSIVE DISCLOSURE) */}
+          <section id="metodologi" className="theme-metodologi scroll-mt-14 relative py-12 sm:py-16 overflow-x-clip">
             <div className="relative z-10">
               <Methodology />
             </div>
           </section>
         </main>
 
-        <footer className="w-full border-t border-slate-800/80 bg-slate-950/95 py-6 px-4 text-center">
-          <p className="text-xs font-mono text-slate-300 tracking-wide">
-            SmartCommute DSS &bull; OSRM &bull; Open-Meteo &bull; Random Forest &amp; Gradient Boosting
-          </p>
-          <p className="text-[11px] text-slate-500 mt-1">
-            AI Multimodal Decision Support System &copy; 2026
-          </p>
+        <footer className="w-full border-t border-white/10 bg-[#0e1013] py-8 px-4 sm:px-6">
+          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
+            <p className="text-zinc-400">
+              SmartCommute &mdash; Perencana Perjalanan Multimoda
+            </p>
+            <p>&copy; 2026 SmartCommute</p>
+          </div>
         </footer>
       </div>
     </LiteModeProvider>

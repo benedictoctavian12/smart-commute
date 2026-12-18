@@ -1,3 +1,4 @@
+import { AlertCircle } from 'lucide-react'
 import CommuteMap from './CommuteMap'
 import TelemetryBanner from './TelemetryBanner'
 import ResultsGrid from './ResultsGrid'
@@ -6,30 +7,29 @@ export default function Simulator(props) {
   const { summary, results, errorMsg, handleAnalyze } = props
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 py-6 md:px-6 space-y-6">
-      <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2 pb-1">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-400 font-mono text-[11px] font-bold border border-sky-500/20">
-              DSS ENGINE v2.0
-            </span>
-            <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
-              Smart Commute <span className="text-sky-400">Global Studio</span>
-            </h1>
-          </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Simulasi Multimoda Global: Analisis Probabilitas Kemacetan, Waktu Tempuh & Mitigasi Emisi
-          </p>
-        </div>
+    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+      <header className="space-y-1.5">
+        <p className="text-xs font-medium uppercase tracking-[0.16em] text-emerald-400">
+          Simulasi Perjalanan
+        </p>
+        <h2 className="text-2xl sm:text-3xl font-semibold text-zinc-50 tracking-tight">
+          Rencanakan rute &amp; bandingkan moda
+        </h2>
+        <p className="text-sm text-zinc-400 max-w-2xl">
+          Tentukan lokasi asal dan tujuan, pilih jadwal berangkat, lalu jalankan analisis untuk melihat rekomendasi terbaik.
+        </p>
       </header>
 
       {errorMsg && (
-        <div className="bg-rose-500/10 border border-rose-500/40 p-3 rounded-2xl text-rose-400 text-xs">
-          ⚠️ {errorMsg}
+        <div
+          role="alert"
+          className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs"
+        >
+          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
-      {/* Teruskan onAnalyze={handleAnalyze} */}
       <CommuteMap
         {...props}
         onAnalyze={handleAnalyze}

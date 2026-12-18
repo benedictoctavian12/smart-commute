@@ -1,120 +1,60 @@
-import { useState } from 'react'
-import { CloudSun, Compass, Zap } from 'lucide-react'
-import TiltCard3D from '../three/TiltCard3D'
+import { ArrowUpRight, Clock, CloudSun, Compass } from 'lucide-react'
 
-const MODULES = [
+const FEATURES = [
   {
-    id: '01',
-    title: 'Simulator Multimoda',
-    desc: 'Kombinasi rute motor, mobil, dan segmen rel stasiun transit secara global.',
-    pill: 'OSRM + BRouter',
+    id: 'compare',
+    title: 'Bandingkan 3 Moda Sekaligus',
+    desc: 'Lihat estimasi waktu dan keandalan KRL, sepeda motor, serta mobil pribadi pada rute yang sama.',
+    actionLabel: 'Buka simulator',
     Icon: Compass,
-    glow: 'rgba(56, 189, 248, 0.28)',
-    iconBox: 'bg-sky-500/15 text-sky-300 border-sky-400/35 shadow-sky-500/25',
-    tagColor: 'text-sky-400',
-    hoverBorder: 'hover:border-sky-400/50',
   },
   {
-    id: '02',
-    title: 'Telemetri Lingkungan',
-    desc: 'Integrasi satelit cuaca waktu-nyata dan perhitungan estimasi jejak karbon CO₂ & PM2.5.',
-    pill: 'Open-Meteo + AQ',
+    id: 'weather',
+    title: 'Cuaca & Paparan Udara',
+    desc: 'Perhitungkan kondisi hujan, suhu sekitar, serta estimasi polusi udara sebelum Anda keluar rumah.',
+    actionLabel: 'Cek koridor',
     Icon: CloudSun,
-    glow: 'rgba(129, 140, 248, 0.28)',
-    iconBox: 'bg-indigo-500/15 text-indigo-300 border-indigo-400/35 shadow-indigo-500/25',
-    tagColor: 'text-indigo-400',
-    hoverBorder: 'hover:border-indigo-400/50',
   },
   {
-    id: '03',
-    title: 'Analitik Driver Persona',
-    desc: 'Penyesuaian kecepatan berdasar gaya berkendara dan buffer kemacetan puncak.',
-    pill: 'Markov-HMM + RF',
-    Icon: Zap,
-    glow: 'rgba(251, 191, 36, 0.26)',
-    iconBox: 'bg-amber-500/15 text-amber-300 border-amber-400/35 shadow-amber-500/25',
-    tagColor: 'text-amber-400',
-    hoverBorder: 'hover:border-amber-400/50',
+    id: 'timing',
+    title: 'Saran Waktu Berangkat',
+    desc: 'Ketahui jam keluar yang paling efisien agar tiba tepat waktu tanpa terburu-buru di jalan.',
+    actionLabel: 'Lihat cara kerja',
+    Icon: Clock,
   },
 ]
 
 export default function ModuleGrid({ onStart, onNavigateMethodology }) {
-  const [hoveredId, setHoveredId] = useState(null)
-
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
-      {MODULES.map((mod) => {
-        const isHovered = hoveredId === mod.id
-        const IconComp = mod.Icon
+    <div className="rounded-xl bg-[#13161b] border border-white/10 overflow-hidden grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/10">
+      {FEATURES.map((item) => {
+        const IconComp = item.Icon
         const handleClick =
-          mod.id === '03' && onNavigateMethodology ? onNavigateMethodology : onStart
+          item.id === 'timing' && onNavigateMethodology ? onNavigateMethodology : onStart
 
         return (
-          <TiltCard3D
-            key={mod.id}
+          <button
+            key={item.id}
+            type="button"
             onClick={handleClick}
-            onMouseEnter={() => setHoveredId(mod.id)}
-            onMouseLeave={() => setHoveredId(null)}
-            glowColor={mod.glow}
-            maxTilt={11}
-            className={`group p-5 rounded-2xl bg-slate-950/90 hover:bg-slate-900/95 border border-slate-800/90 ${mod.hoverBorder} transition-colors cursor-pointer shadow-2xl`}
+            className="group text-left p-5 sm:p-6 hover:bg-white/[0.025] transition-colors duration-200 cursor-pointer flex flex-col justify-between gap-4 focus:outline-none focus-visible:bg-white/[0.04]"
           >
-            <div className="flex items-center justify-between mb-3" style={{ transformStyle: 'preserve-3d' }}>
-              {/* Floating 3D Icon Pod on Z-axis */}
-              <div className="relative">
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-xl bg-black/50 blur-md transition-transform duration-300"
-                  style={{
-                    transform: isHovered ? 'translateY(8px) scale(0.9)' : 'translateY(2px) scale(0.95)',
-                  }}
-                />
-                <div
-                  className={`relative p-2.5 rounded-xl border shadow-lg transition-transform duration-300 ${mod.iconBox}`}
-                  style={{
-                    transform: isHovered ? 'translateZ(40px) scale(1.08)' : 'translateZ(14px)',
-                  }}
-                >
-                  <IconComp className="w-5 h-5" />
-                </div>
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <IconComp className="w-4 h-4 text-emerald-400" />
+                <ArrowUpRight className="w-4 h-4 text-zinc-600 group-hover:text-zinc-300 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </div>
-
-              <span
-                className={`text-[10px] font-mono font-semibold px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-800 transition-all duration-300 ${mod.tagColor}`}
-                style={{
-                  transform: isHovered ? 'translateZ(30px)' : 'translateZ(10px)',
-                }}
-              >
-                MODUL {mod.id} &rarr;
-              </span>
-            </div>
-
-            <div
-              className="transition-transform duration-300"
-              style={{
-                transform: isHovered ? 'translateZ(22px)' : 'translateZ(6px)',
-              }}
-            >
-              <h3 className="text-sm font-bold text-white tracking-tight">
-                {mod.title}
-              </h3>
-              <p className="text-xs text-slate-300 mt-1.5 font-light leading-relaxed">
-                {mod.desc}
+              <h2 className="text-sm font-semibold text-zinc-100 tracking-tight">
+                {item.title}
+              </h2>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                {item.desc}
               </p>
             </div>
-
-            <div
-              className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[10px] font-mono text-slate-400 transition-transform duration-300"
-              style={{
-                transform: isHovered ? 'translateZ(16px)' : 'translateZ(4px)',
-              }}
-            >
-              <span>{mod.pill}</span>
-              <span className={`${mod.tagColor} opacity-80 group-hover:opacity-100`}>
-                {mod.id === '03' ? 'Lihat Metodologi' : 'Buka Simulasi'} &rarr;
-              </span>
-            </div>
-          </TiltCard3D>
+            <span className="text-[11px] font-medium text-zinc-500 group-hover:text-emerald-400 transition-colors">
+              {item.actionLabel}
+            </span>
+          </button>
         )
       })}
     </div>

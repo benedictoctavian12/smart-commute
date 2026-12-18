@@ -161,6 +161,21 @@ export function useCommuteSimulator() {
     setActiveFocus(destCoords)
   }
 
+  const handleApplyPreset = (preset) => {
+    if (!preset?.originCoords || !preset?.destCoords) return
+    setErrorMsg(null)
+    setPickingTarget(null)
+    geocodeSeqRef.current.origin += 1
+    geocodeSeqRef.current.destination += 1
+    setResolvingPin(null)
+
+    setOriginCoords(preset.originCoords)
+    setDestCoords(preset.destCoords)
+    setOriginText(preset.originText)
+    setDestText(preset.destText)
+    setActiveFocus(preset.originCoords)
+  }
+
   const handleAnalyze = async () => {
     setLoading(true)
     setErrorMsg(null)
@@ -233,6 +248,7 @@ export function useCommuteSimulator() {
     handlePickOrigin,
     handlePickLocation,
     handleSwapLocations,
+    handleApplyPreset,
     handleAnalyze,
   }
 }

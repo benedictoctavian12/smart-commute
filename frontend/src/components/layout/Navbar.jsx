@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react'
-import { Box, Zap } from 'lucide-react'
-import { useLiteMode } from '../three/use3DPerformance'
 import NavBrand from './navbar/NavBrand'
 
-export default function Navbar({ onNavigate }) {
+const NAV_ITEMS = [
+  { id: 'beranda', label: 'Beranda' },
+  { id: 'simulasi', label: 'Simulasi' },
+  { id: 'metodologi', label: 'Cara Kerja' },
+]
+
+export default function Navbar({ activeSection = 'beranda', onNavigate }) {
   const [scrollProgress, setScrollProgress] = useState(0)
-  const { liteMode, toggleLiteMode } = useLiteMode()
 
   useEffect(() => {
     let rafId = null
@@ -33,46 +36,58 @@ export default function Navbar({ onNavigate }) {
     }
   }, [])
 
+  const activeIndex = Math.max(
+    0,
+    NAV_ITEMS.findIndex((item) => item.id === activeSection)
+  )
+
   return (
-    <header className="sticky top-0 z-[1100] w-full backdrop-blur-xl bg-slate-950/75 border-b border-slate-800/75 transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-[1100] w-full bg-[#0e1013]/85 backdrop-blur-md border-b border-white/10">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
         <NavBrand onNavigateHome={() => onNavigate('beranda')} />
+
+        {/* Editorial Nav Tabs with Sliding Active Underline */}
+        <nav aria-label="Navigasi Utama" className="relative grid grid-cols-3 w-[234px] sm:w-[276px]">
+          {NAV_ITEMS.map((item) => {
+            const isActive = item.id === activeSection
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                className={`relative py-2 text-xs sm:text-[13px] font-medium text-center transition-colors duration-200 cursor-pointer ${
+                  isActive ? 'text-zinc-50' : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {item.label}
+              </button>
+            )
+          })}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 left-0 h-[2px] w-1/3 px-4 transition-transform duration-300 ease-out"
+            style={{ transform: `translateX(${activeIndex * 100}%)` }}
+          >
+            <span className="block h-full w-full rounded-full bg-emerald-500" />
+          </span>
+        </nav>
 
         <button
           type="button"
-          onClick={toggleLiteMode}
-          title={
-            liteMode
-              ? 'Mode Lite Aktif (WebGL Dimatikan untuk Hemat RAM) — Klik untuk Mode 3D'
-              : 'Mode 3D Aktif — Klik untuk Mode Lite Hemat RAM'
-          }
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono font-bold border transition cursor-pointer ${
-            liteMode
-              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/45 shadow-sm shadow-emerald-500/15 hover:bg-emerald-500/25'
-              : 'bg-sky-500/15 text-sky-300 border-sky-400/50 shadow-sm shadow-sky-500/15 hover:bg-sky-500/25'
-          }`}
+          onClick={() => onNavigate('simulasi')}
+          className="hidden sm:inline-flex items-center px-3.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-medium transition-colors cursor-pointer"
         >
-          {liteMode ? (
-            <>
-              <Zap className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Lite</span>
-            </>
-          ) : (
-            <>
-              <Box className="w-3.5 h-3.5 text-sky-400" />
-              <span>3D</span>
-            </>
-          )}
+          Coba Rute
         </button>
       </div>
 
-      {/* Luminous Scroll Progress Bar */}
+      {/* Hairline Scroll Progress Bar */}
       <div
         aria-hidden="true"
-        className="absolute bottom-0 left-0 right-0 h-[2px] bg-slate-900/80 overflow-hidden"
+        className="absolute bottom-0 left-0 right-0 h-[1px] bg-white/[0.04] overflow-hidden"
       >
         <div
-          className="h-full bg-gradient-to-r from-sky-400 via-indigo-400 to-emerald-400 shadow-[0_0_12px_rgba(56,189,248,0.85)] transition-[width] duration-75"
+          className="h-full bg-emerald-500/75 transition-[width] duration-75"
           style={{ width: `${scrollProgress}%` }}
         />
       </div>

@@ -1,5 +1,3 @@
-import { Calendar, Clock } from 'lucide-react'
-
 export default function ScheduleControls({
   departureTime,
   setDepartureTime,
@@ -9,45 +7,55 @@ export default function ScheduleControls({
   setDayType,
 }) {
   return (
-    <div className="rounded-2xl bg-slate-950/90 border border-slate-800/90 p-3 space-y-2.5">
-      <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-        <Clock className="w-3.5 h-3.5 text-emerald-400" /> Rencana Jadwal &amp; Waktu
+    <div className="grid grid-cols-3 divide-x divide-white/[0.08] h-full">
+      <div className="px-3.5 py-3 flex flex-col justify-center">
+        <label
+          htmlFor="departure-time-input"
+          className="text-[10px] font-medium uppercase tracking-wider text-zinc-400"
+        >
+          Berangkat
+        </label>
+        <input
+          id="departure-time-input"
+          type="time"
+          value={departureTime ?? '07:30'}
+          onChange={(e) => setDepartureTime(e.target.value)}
+          className="mt-1 w-full bg-transparent text-xs sm:text-sm font-medium text-zinc-100 tabular-nums focus:outline-none cursor-pointer"
+        />
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-1">
-          <label className="text-[10px] font-mono text-slate-400">Jam Berangkat</label>
-          <input
-            type="time"
-            value={departureTime}
-            onChange={(e) => setDepartureTime(e.target.value)}
-            className="w-full bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500 transition"
-          />
-        </div>
-
-        <div className="space-y-1">
-          <label className="text-[10px] font-mono text-slate-400">Target Tiba</label>
-          <input
-            type="time"
-            value={targetArrivalTime}
-            onChange={(e) => setTargetArrivalTime(e.target.value)}
-            className="w-full bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500 transition"
-          />
-        </div>
+      <div className="px-3.5 py-3 flex flex-col justify-center">
+        <label
+          htmlFor="arrival-time-input"
+          className="text-[10px] font-medium uppercase tracking-wider text-zinc-400"
+        >
+          Target Tiba
+        </label>
+        <input
+          id="arrival-time-input"
+          type="time"
+          value={targetArrivalTime ?? '09:00'}
+          onChange={(e) => setTargetArrivalTime(e.target.value)}
+          className="mt-1 w-full bg-transparent text-xs sm:text-sm font-medium text-zinc-100 tabular-nums focus:outline-none cursor-pointer"
+        />
       </div>
 
-      <div className="space-y-1">
-        <label className="text-[10px] font-mono text-slate-400 flex items-center gap-1">
-          <Calendar className="w-3 h-3 text-indigo-400" /> Tipe Hari
+      <div className="px-3.5 py-3 flex flex-col justify-center">
+        <label
+          htmlFor="day-type-select"
+          className="text-[10px] font-medium uppercase tracking-wider text-zinc-400"
+        >
+          Hari
         </label>
         <select
+          id="day-type-select"
           value={dayType}
           onChange={(e) => setDayType(e.target.value)}
-          className="w-full bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500 transition cursor-pointer"
+          className="mt-1 w-full bg-transparent text-xs sm:text-sm font-medium text-zinc-100 focus:outline-none cursor-pointer [&>option]:bg-[#13161b] [&>option]:text-zinc-100"
         >
-          <option value="weekday">Hari Kerja (Senin - Jumat)</option>
-          <option value="weekend">Akhir Pekan (Sabtu - Minggu)</option>
-          <option value="holiday">Hari Libur Nasional</option>
+          <option value="weekday">Hari Kerja</option>
+          <option value="weekend">Akhir Pekan</option>
+          <option value="holiday">Hari Libur</option>
         </select>
       </div>
     </div>

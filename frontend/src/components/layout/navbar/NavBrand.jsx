@@ -1,21 +1,23 @@
+import { Navigation } from 'lucide-react'
+
 export default function NavBrand({ onNavigateHome }) {
   return (
-    <div
+    <button
+      type="button"
       onClick={onNavigateHome}
-      className="flex items-center gap-3 cursor-pointer group select-none"
+      className="flex items-center gap-2.5 cursor-pointer group select-none text-left focus:outline-none"
     >
-      <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 group-hover:scale-105 transition-transform">
-        <span className="text-base">🚦</span>
+      <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 transition-transform duration-200 group-hover:scale-105">
+        <Navigation className="w-4 h-4" />
       </div>
-      <div>
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-bold text-white tracking-tight">SmartCommute</span>
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20">
-            DSS ENGINE
-          </span>
-        </div>
-        <p className="text-[10px] text-slate-400 font-light">Urban Mobility & Decision Support</p>
+      <div className="leading-tight">
+        <span className="block text-sm font-semibold text-zinc-100 tracking-tight">
+          SmartCommute
+        </span>
+        <span className="block text-[11px] text-zinc-500">
+          Perencana Perjalanan Komuter
+        </span>
       </div>
-    </div>
+    </button>
   )
 }

@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import { MapPin, X } from 'lucide-react'
-import CockpitBar from './commutemap/CockpitBar'
+import ControlPanel from './ControlPanel'
 import RoutePills from './commutemap/RoutePills'
 import RouteLayers from './commutemap/RouteLayers'
 
@@ -20,12 +20,12 @@ function MapController({ centerCoords, originCoords, destCoords }) {
     if (originCoords && destCoords) {
       const bounds = L.latLngBounds([originCoords, destCoords])
       if (bounds.isValid()) {
-        map.fitBounds(bounds, { padding: [55, 55], maxZoom: 14, animate: true, duration: 1.0 })
+        map.fitBounds(bounds, { padding: [55, 55], maxZoom: 14, animate: true, duration: 0.9 })
         return
       }
     }
     if (centerCoords) {
-      map.flyTo(centerCoords, 13, { duration: 1.2 })
+      map.flyTo(centerCoords, 13, { duration: 1.0 })
     }
   }, [centerCoords, originCoords, destCoords, map])
 
@@ -53,6 +53,7 @@ export default function CommuteMap(props) {
     resolvingPin,
     handlePickLocation,
     handleSwapLocations,
+    handleApplyPreset,
     activeFocus,
     routesPreview,
     selectedRouteId,
@@ -66,107 +67,156 @@ export default function CommuteMap(props) {
   const isPicking = pickingTarget === 'origin' || pickingTarget === 'destination'
   const isPickingOrigin = pickingTarget === 'origin'
 
+  const activeRoute =
+    routesPreview?.find((r) => r.id === selectedRouteId) || routesPreview?.[0] || null
+
   return (
-    <div className="w-full flex flex-col gap-3">
-      {/* 1. Cockpit Kontrol Atas */}
-      <CockpitBar
+    <div className="w-full flex flex-col gap-4">
+      {/* 1. Blok Input Terstruktur Tunggal */}
+      <ControlPanel
         {...props}
         pickingTarget={pickingTarget}
         setPickingTarget={setPickingTarget}
         resolvingPin={resolvingPin}
         onSwapLocations={props.onSwapLocations || handleSwapLocations}
+        onApplyPreset={props.onApplyPreset || handleApplyPreset}
         onSearchOrigin={props.onSearchOrigin || handleSearchOrigin}
         onSearchDest={props.onSearchDest || handleSearchDest}
         onAnalyze={props.onAnalyze || handleAnalyze}
         loading={loading}
       />
 
-      {/* 1b. Strip Status Pinpoint di LUAR frame peta (anti bertabrakan dengan RoutePills) */}
-      {isPicking && (
-        <div
-          className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border shadow-lg transition-colors ${
-            isPickingOrigin
-              ? 'bg-sky-950/90 border-sky-400/70'
-              : 'bg-rose-950/90 border-rose-400/70'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span
-              className={`p-1.5 rounded-lg border shrink-0 ${
-                isPickingOrigin
-                  ? 'bg-sky-500/20 text-sky-300 border-sky-400/50'
-                  : 'bg-rose-500/20 text-rose-300 border-rose-400/50'
-              }`}
-            >
-              <MapPin className="w-4 h-4 animate-bounce" />
-            </span>
-            <p className="text-xs sm:text-sm font-semibold text-white truncate">
-              {isPickingOrigin
-                ? 'Mode Pilih Titik Asal — klik area peta di bawah untuk meletakkan pin A'
-                : 'Mode Pilih Titik Tujuan — klik area peta di bawah untuk meletakkan pin B'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setPickingTarget && setPickingTarget(null)}
-            className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-100 text-xs font-semibold border border-slate-700 shrink-0 transition cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-            Batal
-          </button>
-        </div>
-      )}
-
-      {/* 2. Kanvas Peta Leaflet */}
+      {/* 2. Frame Peta Ramping Terpadu dengan Toolbar Header & Banner Pin Terpisah */}
       <div
-        className={`relative w-full h-[540px] lg:h-[620px] rounded-2xl overflow-hidden border shadow-2xl bg-slate-950 transition-colors ${
+        className={`rounded-xl bg-[#13161b] border overflow-hidden transition-colors ${
           isPicking
             ? isPickingOrigin
-              ? 'border-sky-400/80 ring-2 ring-sky-400/30 map-picking-cursor'
-              : 'border-rose-400/80 ring-2 ring-rose-400/30 map-picking-cursor'
-            : 'border-slate-800'
+              ? 'border-emerald-500/60'
+              : 'border-amber-500/60'
+            : 'border-white/10'
         }`}
       >
-        <MapContainer
-          center={originCoords || [-6.1754, 106.8272]}
-          zoom={12}
-          scrollWheelZoom={true}
-          className="w-full h-full z-0"
+        {/* Dedicated Map Toolbar Header (Status Rute Aktif + Pilihan Jalur) */}
+        <div className="px-4 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#101318]">
+          <div className="flex items-center gap-2.5 min-w-0 text-xs">
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="animate-live-breath absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+            </span>
+            {activeRoute ? (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                <span className="text-zinc-200 font-medium truncate max-w-[240px] sm:max-w-[360px]">
+                  {activeRoute.label}
+                </span>
+                <span className="text-zinc-600">&bull;</span>
+                <span className="text-zinc-400 tabular-nums">
+                  {activeRoute.distance_km ?? 0} km
+                </span>
+                <span className="text-zinc-600">&bull;</span>
+                <span className="text-emerald-400 font-medium tabular-nums">
+                  &plusmn;{activeRoute.duration_minutes ?? 0} mnt
+                </span>
+              </div>
+            ) : (
+              <span className="text-zinc-400">Menyiapkan pratinjau jalur peta...</span>
+            )}
+          </div>
+
+          {/* Pilihan Rute Alternatif di dalam Toolbar Header (tidak menabrak peta/banner) */}
+          <RoutePills
+            routesPreview={routesPreview}
+            selectedRouteId={selectedRouteId}
+            onSelectRoute={onSelectRoute}
+            disabled={isPicking}
+          />
+        </div>
+
+        {/* Dedicated Mode Pilih Titik Banner (Smooth Expand/Collapse di atas kanvas peta) */}
+        <div className="disclosure-grid" data-open={isPicking ? 'true' : 'false'}>
+          <div className="disclosure-inner">
+            <div
+              className={`px-4 py-2.5 border-b flex items-center justify-between gap-3 ${
+                isPickingOrigin
+                  ? 'bg-emerald-500/10 border-emerald-500/25'
+                  : 'bg-amber-500/10 border-amber-500/25'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <MapPin
+                  className={`w-4 h-4 shrink-0 ${
+                    isPickingOrigin ? 'text-emerald-400' : 'text-amber-400'
+                  }`}
+                />
+                <p className="text-xs font-medium text-zinc-100 truncate">
+                  {isPickingOrigin
+                    ? 'Mode Pilih Titik Asal aktif — klik titik pada peta di bawah untuk meletakkan pin A.'
+                    : 'Mode Pilih Titik Tujuan aktif — klik titik pada peta di bawah untuk meletakkan pin B.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickingTarget && setPickingTarget(null)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#13161b] hover:bg-[#1c2129] text-zinc-200 text-xs font-medium border border-white/15 shrink-0 transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Batal</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Kanvas Peta Leaflet */}
+        <div
+          className={`relative w-full h-[460px] lg:h-[520px] bg-[#0e1013] ${
+            isPicking ? 'map-picking-cursor' : ''
+          }`}
         >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            className="map-tiles-dark"
-          />
-          <MapController
-            centerCoords={activeFocus}
-            originCoords={originCoords}
-            destCoords={destCoords}
-          />
-          <MapPicker
-            pickingTarget={pickingTarget}
-            onPickLocation={props.onPickLocation || handlePickLocation}
-          />
-          <RouteLayers
-            {...props}
-            onPickLocation={props.onPickLocation || handlePickLocation}
-          />
-        </MapContainer>
+          <MapContainer
+            center={originCoords || [-6.1754, 106.8272]}
+            zoom={12}
+            scrollWheelZoom={true}
+            className="w-full h-full z-0"
+          >
+            <TileLayer
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              className="map-tiles-dark"
+            />
+            <MapController
+              centerCoords={activeFocus}
+              originCoords={originCoords}
+              destCoords={destCoords}
+            />
+            <MapPicker
+              pickingTarget={pickingTarget}
+              onPickLocation={props.onPickLocation || handlePickLocation}
+            />
+            <RouteLayers
+              {...props}
+              onPickLocation={props.onPickLocation || handlePickLocation}
+            />
+          </MapContainer>
+        </div>
 
-        {/* 3. Floating Route Pills (redup & nonaktif sementara saat memilih pin) */}
-        <RoutePills
-          routesPreview={routesPreview}
-          selectedRouteId={selectedRouteId}
-          onSelectRoute={onSelectRoute}
-          disabled={isPicking}
-        />
-
-        {/* 4. Legend Mini */}
-        <div className="absolute bottom-3 left-3 z-[1000] bg-slate-950/90 border border-slate-800 px-3 py-1 rounded-lg text-[11px] text-slate-400 flex flex-wrap items-center gap-3">
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500" /> Rel Kereta / Subway</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-sky-400" /> Akses / Jalan Raya</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400 border border-white" /> Stasiun Transit</span>
-          <span className="hidden sm:inline text-slate-400">• Gunakan Pin Asal / Tujuan atau geser marker A/B</span>
+        {/* Clean Frame Footer Legend (di luar peta agar tidak menutup kanvas) */}
+        <div className="px-4 py-2 border-t border-white/10 bg-[#101318] flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              Jalan &amp; Akses
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-amber-400" />
+              Jalur Rel KRL
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-zinc-200 border border-zinc-600" />
+              Stasiun Transit
+            </span>
+          </div>
+          <span className="text-zinc-500">
+            Geser marker A atau B langsung di peta untuk penyesuaian titik
+          </span>
         </div>
       </div>
     </div>

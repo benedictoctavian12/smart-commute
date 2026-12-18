@@ -1,35 +1,28 @@
-import ScrollReveal from '../three/ScrollReveal'
-import TiltCard3D from '../three/TiltCard3D'
-
 export default function HmmSection() {
   return (
-    <ScrollReveal delay={60}>
-      <TiltCard3D
-        maxTilt={4}
-        scaleOnHover={1.005}
-        glowColor="rgba(129, 140, 248, 0.18)"
-        className="p-6 rounded-2xl bg-slate-900/95 border border-slate-800/90 space-y-4 shadow-xl"
-      >
-        <div className="flex items-center gap-2" style={{ transform: 'translateZ(14px)' }}>
-          <span className="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 font-mono text-xs font-bold border border-indigo-500/20">
-            TEORI 2
-          </span>
-          <h3 className="text-lg font-bold text-white">Hidden Markov Model (HMM)</h3>
+    <div className="p-4 sm:p-5 rounded-xl bg-[#13161b] border border-white/10 space-y-3">
+      <div className="flex items-center gap-2.5">
+        <span className="text-[11px] font-mono font-medium uppercase tracking-wider text-amber-400">
+          Teori 02
+        </span>
+        <span className="text-zinc-600">&bull;</span>
+        <h4 className="text-sm font-semibold text-zinc-100">
+          Hidden Markov Model (HMM)
+        </h4>
+      </div>
+      <p className="text-xs text-zinc-400 leading-relaxed">
+        Digunakan ketika keadaan lingkungan sebenarnya (hidden states: cuaca dan kepadatan mikro) diinferensikan melalui observasi fisik (emission states: waktu tempuh dan status keterlambatan):
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
+        <div className="bg-[#0e1013] p-3 rounded-lg border border-white/10 text-zinc-400">
+          <strong className="text-zinc-100 block mb-1">Transition Matrix (A)</strong>
+          Peluang transisi kondisi lalu lintas dan cuaca antar periode.
         </div>
-        <p className="text-sm text-slate-300 leading-relaxed" style={{ transform: 'translateZ(10px)' }}>
-          Digunakan ketika keadaan lingkungan sebenarnya (*hidden states: cuaca/tingkat kepadatan mikro*) tidak teramati langsung secara penuh, melainkan diinferensikan melalui observasi fisik (*emission states: waktu tempuh, ekspresi/status mood komuter*):
-        </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs" style={{ transform: 'translateZ(18px)' }}>
-          <div className="bg-slate-950/90 p-3.5 rounded-xl border border-slate-800 text-indigo-300">
-            <strong className="text-white block mb-1">Transition Matrix (A):</strong>
-            Peluang transisi dari kondisi cuaca kemarin ke hari ini.
-          </div>
-          <div className="bg-slate-950/90 p-3.5 rounded-xl border border-slate-800 text-indigo-300">
-            <strong className="text-white block mb-1">Emission Matrix (B):</strong>
-            P(Sad | Weather) vs P(Happy | Weather).
-          </div>
+        <div className="bg-[#0e1013] p-3 rounded-lg border border-white/10 text-zinc-400">
+          <strong className="text-zinc-100 block mb-1">Emission Matrix (B)</strong>
+          P(Observasi | Hidden State) untuk kalibrasi risiko keterlambatan.
         </div>
-      </TiltCard3D>
-    </ScrollReveal>
+      </div>
+    </div>
   )
 }

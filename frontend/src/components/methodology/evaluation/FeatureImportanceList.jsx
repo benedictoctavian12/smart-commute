@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
 import { toSafeNumber } from './formatters'
 
 const FEATURE_LABELS = {
@@ -20,35 +19,7 @@ const FEATURE_LABELS = {
   driver_skill_code: 'Driver Skill Persona',
 }
 
-function prefersReducedMotion() {
-  return (
-    typeof window !== 'undefined' &&
-    Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  )
-}
-
-export default function FeatureImportanceList({ importances, barGradient = 'from-sky-500 to-emerald-400' }) {
-  const containerRef = useRef(null)
-  const [inView, setInView] = useState(() => prefersReducedMotion())
-
-  useEffect(() => {
-    if (inView) return undefined
-    const el = containerRef.current
-    if (!el || typeof IntersectionObserver === 'undefined') return undefined
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setInView(true)
-          observer.disconnect()
-        }
-      },
-      { threshold: 0.15 }
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [inView])
-
+export default function FeatureImportanceList({ importances, barTone = 'emerald' }) {
   const entries = importances
     ? Object.entries(importances)
         .map(([k, v]) => [k, toSafeNumber(v, 0)])
@@ -58,36 +29,32 @@ export default function FeatureImportanceList({ importances, barGradient = 'from
 
   if (entries.length === 0) return null
 
+  const barColor = barTone === 'amber' ? 'bg-amber-500/80' : 'bg-emerald-500/80'
+
   return (
-    <div ref={containerRef} className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/90 space-y-3">
-      <div className="flex items-center justify-between">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-          Top Learned Feature Importances
-        </h4>
-        <span className="text-[11px] font-mono text-slate-500">Weight (%)</span>
+    <div className="p-4 bg-[#101318] space-y-3">
+      <div className="flex items-center justify-between text-[11px] text-zinc-400">
+        <span className="font-medium uppercase tracking-wider">Top Feature Importances</span>
+        <span className="font-mono text-zinc-500">Bobot (%)</span>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {entries.map(([key, weight], idx) => {
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2.5">
+        {entries.map(([key, weight]) => {
           const pct = Math.max(0, Math.min(100, toSafeNumber(weight, 0) * 100))
-          const barWidth = inView ? Math.max(4, pct) : 0
           return (
-            <div
-              key={key}
-              className="group p-2.5 rounded-xl bg-slate-900/60 hover:bg-slate-900 border border-slate-800/70 hover:border-sky-500/35 transition-all duration-200 hover:-translate-y-0.5 space-y-1.5"
-            >
+            <div key={key} className="space-y-1">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-200 font-medium">{FEATURE_LABELS[key] || key}</span>
-                <span className="font-mono text-sky-300 font-bold px-1.5 py-0.5 rounded bg-sky-500/10 border border-sky-500/20">
+                <span className="text-zinc-300 truncate pr-2">
+                  {FEATURE_LABELS[key] || key}
+                </span>
+                <span className="font-mono text-zinc-200 tabular-nums shrink-0">
                   {pct.toFixed(1)}%
                 </span>
               </div>
-              <div className="relative w-full h-2.5 rounded-full bg-slate-950 overflow-hidden border border-slate-800/90 shadow-inner">
+              <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
                 <div
-                  className={`h-full rounded-full bg-gradient-to-r ${barGradient} transition-all duration-700 ease-out shadow-[0_0_12px_rgba(56,189,248,0.45)]`}
-                  style={{
-                    width: `${barWidth}%`,
-                    transitionDelay: `${idx * 65}ms`,
-                  }}
+                  className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                  style={{ width: `${Math.max(4, pct)}%` }}
                 />
               </div>
             </div>
