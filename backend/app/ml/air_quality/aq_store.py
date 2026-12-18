@@ -9,11 +9,12 @@ import pandas as pd
 
 from app.core.logging_config import get_logger
 from app.ml.air_quality.aq_fetcher import (
-    AQ_COLUMNS, AQ_DATASET_PATH, AQ_LOCK, AQ_TARGET_COLUMN,
+    AQ_COLUMNS, AQ_DATASET_FILENAME, AQ_LOCK, AQ_TARGET_COLUMN,
     JABODETABEK_CORRIDORS, build_aq_row, ensure_aq_dataset, fetch_open_meteo_air_quality,
 )
 from app.ml.congestion.bpr_simulator import is_rush_hour_flag
 from app.ml.congestion.weather_fetcher import fetch_open_meteo_historical_weather
+from app.ml.storage import resolve_data_write_path
 
 logger = get_logger(__name__)
 MAX_AQ_ROWS = 50000
@@ -49,7 +50,8 @@ def refresh_aq_daily_data(new_rows: int = 96) -> pd.DataFrame:
         updated = updated.iloc[-MAX_AQ_ROWS:].reset_index(drop=True)
 
     with AQ_LOCK:
-        updated.to_csv(AQ_DATASET_PATH, index=False)
+        write_path = resolve_data_write_path(AQ_DATASET_FILENAME)
+        updated.to_csv(write_path, index=False)
     return updated
 
 
@@ -90,7 +92,12 @@ def log_aq_observation(
             AQ_TARGET_COLUMN: round(float(max(8.0, min(200.0, predicted_pm25))), 2),
         }
         with AQ_LOCK:
-            with open(AQ_DATASET_PATH, mode="a", newline="", encoding="utf-8") as f:
-                csv.DictWriter(f, fieldnames=AQ_COLUMNS).writerow(row)
+            write_path = resolve_data_write_path(AQ_DATASET_FILENAME)
+            exists = write_path.exists()
+            with open(write_path, mode="a", newline="", encoding="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=AQ_COLUMNS)
+                if not exists:
+                    writer.writeheader()
+                writer.writerow(row)
     except Exception as exc:
         logger.warning("Failed logging AQ observation: %s", exc)

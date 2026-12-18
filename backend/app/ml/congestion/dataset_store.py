@@ -13,16 +13,17 @@ from app.ml.congestion.bpr_simulator import (
     compute_realistic_congestion_multiplier, encode_route_type, is_rush_hour_flag,
 )
 from app.ml.congestion.weather_fetcher import fetch_open_meteo_historical_weather
+from app.ml.storage import get_data_dir, resolve_data_read_path, resolve_data_write_path
 
 logger = get_logger(__name__)
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-DATASET_PATH, DATASET_LOCK = DATA_DIR / "traffic_dataset.csv", threading.Lock()
+DATASET_FILENAME = "traffic_dataset.csv"
+DATA_DIR = get_data_dir()
+DATASET_PATH, DATASET_LOCK = DATA_DIR / DATASET_FILENAME, threading.Lock()
 MIN_BOOTSTRAP_ROWS, MAX_DATASET_ROWS = 7500, 50000
 
 
 def generate_bootstrap_dataset(min_rows: int = 8000, lat: float = settings.DEFAULT_DEST_LAT, lng: float = settings.DEFAULT_DEST_LNG) -> pd.DataFrame:
     """Generate realistic 90-day baseline dataset (>= 7,500 rows, default 8,000) saved to CSV."""
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
     rng, now = np.random.default_rng(42), datetime.now(timezone.utc)
     weather_history = fetch_open_meteo_historical_weather(lat=lat, lng=lng, past_days=90)
     rows = []
@@ -31,16 +32,17 @@ def generate_bootstrap_dataset(min_rows: int = 8000, lat: float = settings.DEFAU
         rows.append(build_record_from_weather(weather_history[idx % len(weather_history)], rng, now - timedelta(hours=age_h), idx % 4, 0.28, "bootstrap_open_meteo_90d", 0.035))
     df = pd.DataFrame(rows, columns=DATASET_COLUMNS).sort_values("timestamp").reset_index(drop=True)
     with DATASET_LOCK:
-        df.to_csv(DATASET_PATH, index=False)
+        write_path = resolve_data_write_path(DATASET_FILENAME, copy_if_missing=False)
+        df.to_csv(write_path, index=False)
     return df
 
 
 def ensure_dataset_ready() -> pd.DataFrame:
     """Load existing dataset if ready (>= 7,500 rows), otherwise bootstrap 8,000 rows."""
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    if DATASET_PATH.exists():
+    read_path = resolve_data_read_path(DATASET_FILENAME)
+    if read_path.exists():
         try:
-            df = pd.read_csv(DATASET_PATH)
+            df = pd.read_csv(read_path)
             if len(df) >= MIN_BOOTSTRAP_ROWS and set(DATASET_COLUMNS).issubset(df.columns):
                 return df
         except Exception as exc:
@@ -57,7 +59,8 @@ def refresh_daily_weather_data(lat: float = settings.DEFAULT_DEST_LAT, lng: floa
     new_rows = [build_record_from_weather(tail[i % len(tail)], rng, now - timedelta(minutes=int((96 - i) * 15)), i % 4, 0.18, "daily_weather_sync", 0.035) for i in range(96)]
     updated = pd.concat([df, pd.DataFrame(new_rows, columns=DATASET_COLUMNS)], ignore_index=True).iloc[-MAX_DATASET_ROWS:].reset_index(drop=True)
     with DATASET_LOCK:
-        updated.to_csv(DATASET_PATH, index=False)
+        write_path = resolve_data_write_path(DATASET_FILENAME)
+        updated.to_csv(write_path, index=False)
     return updated
 
 
@@ -76,8 +79,9 @@ def log_route_observation(
         mult = round(float(max(1.0, min(2.9, congestion_multiplier))), 4) if congestion_multiplier is not None else compute_realistic_congestion_multiplier(h, dow, wknd, rush, dist, ff, rt, temp, precip, wind)
         row = {"timestamp": datetime.now(timezone.utc).isoformat(), "hour_of_day": h, "day_of_week": dow, "is_weekend": wknd, "is_rush_hour": rush, "distance_km": dist, "free_flow_duration_sec": ff, "route_type": rt, "temperature_c": temp, "precipitation_mm": precip, "wind_speed_kmh": wind, "weather_code": int(weather_code), TARGET_COLUMN: mult, "actual_duration_sec": round(ff * mult, 1), "source": source}
         with DATASET_LOCK:
-            exists = DATASET_PATH.exists()
-            with open(DATASET_PATH, mode="a", newline="", encoding="utf-8") as f:
+            write_path = resolve_data_write_path(DATASET_FILENAME)
+            exists = write_path.exists()
+            with open(write_path, mode="a", newline="", encoding="utf-8") as f:
                 writer = csv.DictWriter(f, fieldnames=DATASET_COLUMNS)
                 if not exists:
                     writer.writeheader()
@@ -89,9 +93,10 @@ def log_route_observation(
 def get_dataset_counts(df: Optional[pd.DataFrame] = None) -> Dict[str, int]:
     """Compute total, last-24h, and last-7d record counts from traffic_dataset.csv."""
     try:
-        if df is None and DATASET_PATH.exists():
+        read_path = resolve_data_read_path(DATASET_FILENAME)
+        if df is None and read_path.exists():
             with DATASET_LOCK:
-                df = pd.read_csv(DATASET_PATH)
+                df = pd.read_csv(read_path)
         if df is None or len(df) == 0 or "timestamp" not in df.columns:
             return {"total_records": 0 if df is None else len(df), "recent_24h_records": 0, "recent_7d_records": 0}
         ts, now = pd.to_datetime(df["timestamp"], utc=True, errors="coerce"), pd.Timestamp.now(tz="UTC")

@@ -8,9 +8,12 @@ import pandas as pd
 from app.core.logging_config import get_logger
 from app.ml.congestion.bpr_simulator import encode_route_type
 from app.ml.delay_risk.delay_dataset import (
-    DELAY_DATASET_PATH, DELAY_FEATURE_COLUMNS, DELAY_LOCK, compute_latent_delay_prob, encode_driver_skill,
+    DELAY_DATASET_FILENAME, DELAY_FEATURE_COLUMNS, DELAY_LOCK, compute_latent_delay_prob, encode_driver_skill,
 )
-from app.ml.delay_risk.delay_trainer import DELAY_METADATA_PATH, DELAY_MODEL_PATH, train_delay_model
+from app.ml.delay_risk.delay_trainer import (
+    DELAY_METADATA_FILENAME, DELAY_MODEL_FILENAME, train_delay_model,
+)
+from app.ml.storage import resolve_artifact_read_path, resolve_data_read_path
 
 logger = get_logger(__name__)
 
@@ -23,9 +26,14 @@ def reload_delay_model() -> Dict[str, Any]:
     """Load or reload trained RandomForestClassifier delay model into memory."""
     global _delay_model, _delay_metadata
     with _DELAY_MODEL_LOCK:
-        meta = train_delay_model(refresh_data=False) if (not DELAY_MODEL_PATH.exists() or not DELAY_METADATA_PATH.exists()) else None
-        _delay_model = joblib.load(DELAY_MODEL_PATH)
-        with open(DELAY_METADATA_PATH, "r", encoding="utf-8") as f:
+        model_path = resolve_artifact_read_path(DELAY_MODEL_FILENAME)
+        meta_path = resolve_artifact_read_path(DELAY_METADATA_FILENAME)
+        meta = train_delay_model(refresh_data=False) if (not model_path.exists() or not meta_path.exists()) else None
+        if meta is not None:
+            model_path = resolve_artifact_read_path(DELAY_MODEL_FILENAME)
+            meta_path = resolve_artifact_read_path(DELAY_METADATA_FILENAME)
+        _delay_model = joblib.load(model_path)
+        with open(meta_path, "r", encoding="utf-8") as f:
             _delay_metadata = json.load(f)
         if meta is not None:
             _delay_metadata = meta
@@ -42,16 +50,18 @@ def initialize_delay_model() -> Dict[str, Any]:
 def get_delay_status() -> Dict[str, Any]:
     """Return delay risk classifier evaluation metadata merged with live dataset count."""
     meta = initialize_delay_model()
-    if DELAY_METADATA_PATH.exists():
+    meta_path = resolve_artifact_read_path(DELAY_METADATA_FILENAME)
+    if meta_path.exists():
         try:
-            with open(DELAY_METADATA_PATH, "r", encoding="utf-8") as f:
+            with open(meta_path, "r", encoding="utf-8") as f:
                 meta = json.load(f)
         except Exception:
             pass
-    if DELAY_DATASET_PATH.exists():
+    dataset_path = resolve_data_read_path(DELAY_DATASET_FILENAME)
+    if dataset_path.exists():
         try:
             with DELAY_LOCK:
-                meta["total_records"] = int(len(pd.read_csv(DELAY_DATASET_PATH)))
+                meta["total_records"] = int(len(pd.read_csv(dataset_path)))
         except Exception:
             pass
     return meta

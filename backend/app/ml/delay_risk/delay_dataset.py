@@ -6,9 +6,11 @@ import numpy as np
 import pandas as pd
 
 from app.ml.congestion.bpr_simulator import encode_route_type
+from app.ml.storage import get_data_dir, resolve_data_read_path, resolve_data_write_path
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-DELAY_DATASET_PATH = DATA_DIR / "delay_dataset.csv"
+DELAY_DATASET_FILENAME = "delay_dataset.csv"
+DATA_DIR = get_data_dir()
+DELAY_DATASET_PATH = DATA_DIR / DELAY_DATASET_FILENAME
 DELAY_LOCK = threading.Lock()
 
 DELAY_FEATURE_COLUMNS = [
@@ -48,10 +50,10 @@ def compute_latent_delay_prob(
 
 def ensure_delay_dataset(refresh: bool = False, min_rows: int = 8000) -> pd.DataFrame:
     """Build or load binary classification dataset (is_late) for delay risk model."""
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    if not refresh and DELAY_DATASET_PATH.exists():
+    read_path = resolve_data_read_path(DELAY_DATASET_FILENAME)
+    if not refresh and read_path.exists():
         try:
-            df = pd.read_csv(DELAY_DATASET_PATH)
+            df = pd.read_csv(read_path)
             if len(df) >= 5000 and set(DELAY_FEATURE_COLUMNS + [DELAY_TARGET_COLUMN]).issubset(df.columns):
                 return df
         except Exception:
@@ -77,5 +79,6 @@ def ensure_delay_dataset(refresh: bool = False, min_rows: int = 8000) -> pd.Data
 
     df = pd.DataFrame(rows)
     with DELAY_LOCK:
-        df.to_csv(DELAY_DATASET_PATH, index=False)
+        write_path = resolve_data_write_path(DELAY_DATASET_FILENAME, copy_if_missing=False)
+        df.to_csv(write_path, index=False)
     return df

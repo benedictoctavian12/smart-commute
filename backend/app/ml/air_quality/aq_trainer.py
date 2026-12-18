@@ -13,17 +13,20 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
 
 from app.ml.air_quality.aq_fetcher import (
-    AQ_DATASET_PATH,
+    AQ_DATASET_FILENAME,
     AQ_FEATURE_COLUMNS,
     AQ_LOCK,
     AQ_TARGET_COLUMN,
     ensure_aq_dataset,
 )
 from app.ml.air_quality.aq_store import refresh_aq_daily_data
+from app.ml.storage import get_artifacts_dir, resolve_artifact_write_path, resolve_data_read_path
 
-ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "artifacts"
-AQ_MODEL_PATH = ARTIFACTS_DIR / "air_quality_model.joblib"
-AQ_METADATA_PATH = ARTIFACTS_DIR / "air_quality_metadata.json"
+AQ_MODEL_FILENAME = "air_quality_model.joblib"
+AQ_METADATA_FILENAME = "air_quality_metadata.json"
+ARTIFACTS_DIR = get_artifacts_dir()
+AQ_MODEL_PATH = ARTIFACTS_DIR / AQ_MODEL_FILENAME
+AQ_METADATA_PATH = ARTIFACTS_DIR / AQ_METADATA_FILENAME
 AQ_TRAINING_LOCK = threading.Lock()
 
 
@@ -33,14 +36,14 @@ def train_air_quality_model(refresh_data: bool = True) -> Dict[str, Any]:
     and persist air_quality_model.joblib + evaluation metrics (R², MAE, RMSE).
     """
     with AQ_TRAINING_LOCK:
-        ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
         if refresh_data:
             refresh_aq_daily_data(new_rows=96)
         else:
             ensure_aq_dataset(refresh=False)
 
+        read_path = resolve_data_read_path(AQ_DATASET_FILENAME)
         with AQ_LOCK:
-            df = pd.read_csv(AQ_DATASET_PATH)
+            df = pd.read_csv(read_path)
 
         X = df[AQ_FEATURE_COLUMNS].copy()
         y = df[AQ_TARGET_COLUMN].astype(float)
@@ -69,7 +72,7 @@ def train_air_quality_model(refresh_data: bool = True) -> Dict[str, Any]:
             "name": "Air Quality PM2.5 Regressor",
             "model_type": "Gradient Boosting Regressor",
             "algorithm": "GradientBoostingRegressor",
-            "artifact": AQ_MODEL_PATH.name,
+            "artifact": AQ_MODEL_FILENAME,
             "target": "pm2_5 (µg/m³)",
             "last_trained_at": datetime.now(timezone.utc).isoformat(),
             "total_records": int(len(df)),
@@ -82,12 +85,14 @@ def train_air_quality_model(refresh_data: bool = True) -> Dict[str, Any]:
             "feature_importances": feature_importances,
         }
 
-        tmp_model = ARTIFACTS_DIR / f".{AQ_MODEL_PATH.name}.tmp"
+        model_path = resolve_artifact_write_path(AQ_MODEL_FILENAME, copy_if_missing=False)
+        tmp_model = model_path.parent / f".{model_path.name}.tmp"
         joblib.dump(model, tmp_model, compress=3)
-        os.replace(tmp_model, AQ_MODEL_PATH)
+        os.replace(tmp_model, model_path)
 
-        tmp_meta = ARTIFACTS_DIR / f".{AQ_METADATA_PATH.name}.tmp"
+        meta_path = resolve_artifact_write_path(AQ_METADATA_FILENAME, copy_if_missing=False)
+        tmp_meta = meta_path.parent / f".{meta_path.name}.tmp"
         with open(tmp_meta, "w", encoding="utf-8") as f:
             json.dump(metadata, f, indent=2)
-        os.replace(tmp_meta, AQ_METADATA_PATH)
+        os.replace(tmp_meta, meta_path)
         return metadata

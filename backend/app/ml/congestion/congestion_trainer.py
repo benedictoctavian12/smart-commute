@@ -17,10 +17,13 @@ from app.ml.congestion.dataset_store import (
     get_dataset_counts,
     refresh_daily_weather_data,
 )
+from app.ml.storage import get_artifacts_dir, resolve_artifact_write_path
 
-ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "artifacts"
-MODEL_PATH = ARTIFACTS_DIR / "commute_model.joblib"
-METADATA_PATH = ARTIFACTS_DIR / "model_metadata.json"
+MODEL_FILENAME = "commute_model.joblib"
+METADATA_FILENAME = "model_metadata.json"
+ARTIFACTS_DIR = get_artifacts_dir()
+MODEL_PATH = ARTIFACTS_DIR / MODEL_FILENAME
+METADATA_PATH = ARTIFACTS_DIR / METADATA_FILENAME
 TRAINING_LOCK = threading.Lock()
 
 
@@ -30,7 +33,6 @@ def train_congestion_model(refresh_weather: bool = False) -> Dict[str, Any]:
     persist commute_model.joblib and evaluation metadata.
     """
     with TRAINING_LOCK:
-        ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
         df = refresh_daily_weather_data() if refresh_weather else ensure_dataset_ready()
         X = df[FEATURE_COLUMNS].copy()
         y = df[TARGET_COLUMN].astype(float)
@@ -68,7 +70,7 @@ def train_congestion_model(refresh_weather: bool = False) -> Dict[str, Any]:
             "name": "Congestion RF Regressor",
             "model_type": "Random Forest Regressor",
             "algorithm": "RandomForestRegressor",
-            "artifact": MODEL_PATH.name,
+            "artifact": MODEL_FILENAME,
             "target": TARGET_COLUMN,
             "last_trained_at": datetime.now(timezone.utc).isoformat(),
             "total_records": counts["total_records"],
@@ -85,14 +87,16 @@ def train_congestion_model(refresh_weather: bool = False) -> Dict[str, Any]:
             "schedule_interval_hours": 24,
         }
 
-        tmp_model = ARTIFACTS_DIR / f".{MODEL_PATH.name}.tmp"
+        model_path = resolve_artifact_write_path(MODEL_FILENAME, copy_if_missing=False)
+        tmp_model = model_path.parent / f".{model_path.name}.tmp"
         joblib.dump(model, tmp_model, compress=3)
-        os.replace(tmp_model, MODEL_PATH)
+        os.replace(tmp_model, model_path)
 
-        tmp_meta = ARTIFACTS_DIR / f".{METADATA_PATH.name}.tmp"
+        metadata_path = resolve_artifact_write_path(METADATA_FILENAME, copy_if_missing=False)
+        tmp_meta = metadata_path.parent / f".{metadata_path.name}.tmp"
         with open(tmp_meta, "w", encoding="utf-8") as f:
             json.dump(metadata, f, indent=2)
-        os.replace(tmp_meta, METADATA_PATH)
+        os.replace(tmp_meta, metadata_path)
         return metadata
 
 

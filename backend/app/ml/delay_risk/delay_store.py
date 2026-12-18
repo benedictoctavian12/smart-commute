@@ -8,9 +8,10 @@ from app.core.logging_config import get_logger
 from app.ml.congestion.bpr_simulator import encode_route_type
 from app.ml.congestion.dataset_store import ensure_dataset_ready
 from app.ml.delay_risk.delay_dataset import (
-    DELAY_DATASET_PATH, DELAY_FEATURE_COLUMNS, DELAY_LOCK, DELAY_TARGET_COLUMN,
-    compute_latent_delay_prob, encode_driver_skill, ensure_delay_dataset,
+    DELAY_DATASET_FILENAME, DELAY_FEATURE_COLUMNS, DELAY_LOCK,
+    DELAY_TARGET_COLUMN, compute_latent_delay_prob, encode_driver_skill, ensure_delay_dataset,
 )
+from app.ml.storage import resolve_data_write_path
 
 logger = get_logger(__name__)
 MAX_DELAY_ROWS = 50000
@@ -60,7 +61,8 @@ def sync_delay_from_traffic(new_rows: int = 96) -> pd.DataFrame:
         updated_df = updated_df.iloc[-MAX_DELAY_ROWS:].reset_index(drop=True)
 
     with DELAY_LOCK:
-        updated_df.to_csv(DELAY_DATASET_PATH, index=False)
+        write_path = resolve_data_write_path(DELAY_DATASET_FILENAME)
+        updated_df.to_csv(write_path, index=False)
     return updated_df
 
 
@@ -91,7 +93,12 @@ def log_delay_observation(
             "driver_skill_code": skill, DELAY_TARGET_COLUMN: (1 if prob >= 0.50 else 0),
         }
         with DELAY_LOCK:
-            with open(DELAY_DATASET_PATH, mode="a", newline="", encoding="utf-8") as f:
-                csv.DictWriter(f, fieldnames=DELAY_COLUMNS).writerow(row)
+            write_path = resolve_data_write_path(DELAY_DATASET_FILENAME)
+            exists = write_path.exists()
+            with open(write_path, mode="a", newline="", encoding="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=DELAY_COLUMNS)
+                if not exists:
+                    writer.writeheader()
+                writer.writerow(row)
     except Exception as exc:
         logger.warning("Failed logging delay observation: %s", exc)

@@ -6,9 +6,10 @@ from typing import Any, Dict
 from app.core.logging_config import get_logger
 from app.ml.air_quality.aq_trainer import AQ_METADATA_PATH, AQ_MODEL_PATH, train_air_quality_model
 from app.ml.congestion.congestion_trainer import (
-    ARTIFACTS_DIR, METADATA_PATH, MODEL_PATH, TRAINING_LOCK, train_congestion_model,
+    ARTIFACTS_DIR, METADATA_FILENAME, METADATA_PATH, MODEL_PATH, TRAINING_LOCK, train_congestion_model,
 )
 from app.ml.delay_risk.delay_trainer import DELAY_METADATA_PATH, DELAY_MODEL_PATH, train_delay_model
+from app.ml.storage import resolve_artifact_write_path
 
 logger = get_logger(__name__)
 
@@ -38,11 +39,11 @@ def compose_multi_model_metadata(
 
     if persist:
         try:
-            ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
-            tmp_meta = ARTIFACTS_DIR / f".{METADATA_PATH.name}.combined.tmp"
+            meta_path = resolve_artifact_write_path(METADATA_FILENAME, copy_if_missing=False)
+            tmp_meta = meta_path.parent / f".{meta_path.name}.combined.tmp"
             with open(tmp_meta, "w", encoding="utf-8") as f:
                 json.dump(combined, f, indent=2)
-            os.replace(tmp_meta, METADATA_PATH)
+            os.replace(tmp_meta, meta_path)
         except Exception as exc:
             logger.warning("Failed persisting combined metadata: %s", exc)
     return combined

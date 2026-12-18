@@ -10,6 +10,7 @@ import pandas as pd
 from app.core.logging_config import get_logger
 from app.ml.congestion.bpr_simulator import compute_realistic_congestion_multiplier, is_rush_hour_flag
 from app.ml.congestion.weather_fetcher import fetch_open_meteo_historical_weather
+from app.ml.storage import get_data_dir, resolve_data_read_path, resolve_data_write_path
 
 logger = get_logger(__name__)
 OPEN_METEO_AQ_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
@@ -19,8 +20,9 @@ JABODETABEK_CORRIDORS = [
     ("Jakarta Barat", -6.1674, 106.7637), ("Jakarta Timur", -6.2250, 106.9004),
     ("Jakarta Utara", -6.1384, 106.8640),
 ]
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-AQ_DATASET_PATH = DATA_DIR / "air_quality_dataset.csv"
+AQ_DATASET_FILENAME = "air_quality_dataset.csv"
+DATA_DIR = get_data_dir()
+AQ_DATASET_PATH = DATA_DIR / AQ_DATASET_FILENAME
 AQ_LOCK = threading.Lock()
 AQ_FEATURE_COLUMNS = [
     "hour_of_day", "is_weekend", "is_rush_hour", "temperature_c", "precipitation_mm",
@@ -80,10 +82,10 @@ def build_aq_row(
 
 def ensure_aq_dataset(refresh: bool = False, min_rows: int = 4320) -> pd.DataFrame:
     """Load existing air_quality_dataset.csv or bootstrap 90-day baseline without overwriting."""
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    if not refresh and AQ_DATASET_PATH.exists():
+    read_path = resolve_data_read_path(AQ_DATASET_FILENAME)
+    if not refresh and read_path.exists():
         try:
-            df = pd.read_csv(AQ_DATASET_PATH)
+            df = pd.read_csv(read_path)
             if len(df) >= 2000 and set(AQ_COLUMNS).issubset(df.columns):
                 return df
         except Exception:
@@ -94,5 +96,6 @@ def ensure_aq_dataset(refresh: bool = False, min_rows: int = 4320) -> pd.DataFra
     records = [build_aq_row(weather_rows[i % len(weather_rows)], aq_map.get(i % max(1, len(weather_rows))), rng, i) for i in range(max(min_rows, len(weather_rows)))]
     df = pd.DataFrame(records, columns=AQ_COLUMNS)
     with AQ_LOCK:
-        df.to_csv(AQ_DATASET_PATH, index=False)
+        write_path = resolve_data_write_path(AQ_DATASET_FILENAME, copy_if_missing=False)
+        df.to_csv(write_path, index=False)
     return df

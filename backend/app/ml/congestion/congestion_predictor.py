@@ -9,8 +9,13 @@ from app.core.logging_config import get_logger
 from app.ml.congestion.bpr_simulator import (
     FEATURE_COLUMNS, compute_realistic_congestion_multiplier, encode_route_type, is_rush_hour_flag,
 )
-from app.ml.congestion.congestion_trainer import METADATA_PATH, MODEL_PATH, train_congestion_model
+from app.ml.congestion.congestion_trainer import (
+    METADATA_FILENAME,
+    MODEL_FILENAME,
+    train_congestion_model,
+)
 from app.ml.congestion.dataset_store import get_dataset_counts
+from app.ml.storage import resolve_artifact_read_path
 
 logger = get_logger(__name__)
 
@@ -23,9 +28,14 @@ def reload_congestion_model() -> Dict[str, Any]:
     """Load or reload trained congestion RandomForestRegressor from disk into memory."""
     global _model, _metadata
     with _MODEL_LOCK:
-        meta = train_congestion_model(refresh_weather=False) if (not MODEL_PATH.exists() or not METADATA_PATH.exists()) else None
-        _model = joblib.load(MODEL_PATH)
-        with open(METADATA_PATH, "r", encoding="utf-8") as f:
+        model_path = resolve_artifact_read_path(MODEL_FILENAME)
+        meta_path = resolve_artifact_read_path(METADATA_FILENAME)
+        meta = train_congestion_model(refresh_weather=False) if (not model_path.exists() or not meta_path.exists()) else None
+        if meta is not None:
+            model_path = resolve_artifact_read_path(MODEL_FILENAME)
+            meta_path = resolve_artifact_read_path(METADATA_FILENAME)
+        _model = joblib.load(model_path)
+        with open(meta_path, "r", encoding="utf-8") as f:
             _metadata = json.load(f)
         if meta is not None:
             _metadata = meta
@@ -42,9 +52,10 @@ def initialize_congestion_model() -> Dict[str, Any]:
 def get_congestion_status() -> Dict[str, Any]:
     """Return congestion model evaluation metadata merged with live dataset counts."""
     meta = initialize_congestion_model()
-    if METADATA_PATH.exists():
+    meta_path = resolve_artifact_read_path(METADATA_FILENAME)
+    if meta_path.exists():
         try:
-            with open(METADATA_PATH, "r", encoding="utf-8") as f:
+            with open(meta_path, "r", encoding="utf-8") as f:
                 meta = json.load(f)
         except Exception:
             pass

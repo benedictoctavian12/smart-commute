@@ -12,14 +12,17 @@ from sklearn.metrics import accuracy_score, precision_score, recall_score, roc_a
 from sklearn.model_selection import train_test_split
 
 from app.ml.delay_risk.delay_dataset import (
-    DELAY_DATASET_PATH, DELAY_FEATURE_COLUMNS, DELAY_LOCK,
+    DELAY_DATASET_FILENAME, DELAY_FEATURE_COLUMNS, DELAY_LOCK,
     DELAY_TARGET_COLUMN, ensure_delay_dataset,
 )
 from app.ml.delay_risk.delay_store import sync_delay_from_traffic
+from app.ml.storage import get_artifacts_dir, resolve_artifact_write_path, resolve_data_read_path
 
-ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "artifacts"
-DELAY_MODEL_PATH = ARTIFACTS_DIR / "delay_classifier.joblib"
-DELAY_METADATA_PATH = ARTIFACTS_DIR / "delay_metadata.json"
+DELAY_MODEL_FILENAME = "delay_classifier.joblib"
+DELAY_METADATA_FILENAME = "delay_metadata.json"
+ARTIFACTS_DIR = get_artifacts_dir()
+DELAY_MODEL_PATH = ARTIFACTS_DIR / DELAY_MODEL_FILENAME
+DELAY_METADATA_PATH = ARTIFACTS_DIR / DELAY_METADATA_FILENAME
 DELAY_TRAINING_LOCK = threading.Lock()
 
 
@@ -29,14 +32,14 @@ def train_delay_model(refresh_data: bool = True) -> Dict[str, Any]:
     with calibrated predict_proba, and persist delay_classifier.joblib + metrics.
     """
     with DELAY_TRAINING_LOCK:
-        ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
         if refresh_data:
             sync_delay_from_traffic(new_rows=96)
         else:
             ensure_delay_dataset(refresh=False)
 
+        read_path = resolve_data_read_path(DELAY_DATASET_FILENAME)
         with DELAY_LOCK:
-            df = pd.read_csv(DELAY_DATASET_PATH)
+            df = pd.read_csv(read_path)
 
         X = df[DELAY_FEATURE_COLUMNS].copy()
         y = df[DELAY_TARGET_COLUMN].astype(int)
@@ -67,7 +70,7 @@ def train_delay_model(refresh_data: bool = True) -> Dict[str, Any]:
             "name": "Delay Risk Classifier",
             "model_type": "Random Forest Classifier",
             "algorithm": "RandomForestClassifier",
-            "artifact": DELAY_MODEL_PATH.name,
+            "artifact": DELAY_MODEL_FILENAME,
             "target": "is_late (predict_proba)",
             "last_trained_at": datetime.now(timezone.utc).isoformat(),
             "total_records": int(len(df)),
@@ -81,12 +84,14 @@ def train_delay_model(refresh_data: bool = True) -> Dict[str, Any]:
             "feature_importances": feature_importances,
         }
 
-        tmp_model = ARTIFACTS_DIR / f".{DELAY_MODEL_PATH.name}.tmp"
+        model_path = resolve_artifact_write_path(DELAY_MODEL_FILENAME, copy_if_missing=False)
+        tmp_model = model_path.parent / f".{model_path.name}.tmp"
         joblib.dump(model, tmp_model, compress=3)
-        os.replace(tmp_model, DELAY_MODEL_PATH)
+        os.replace(tmp_model, model_path)
 
-        tmp_meta = ARTIFACTS_DIR / f".{DELAY_METADATA_PATH.name}.tmp"
+        meta_path = resolve_artifact_write_path(DELAY_METADATA_FILENAME, copy_if_missing=False)
+        tmp_meta = meta_path.parent / f".{meta_path.name}.tmp"
         with open(tmp_meta, "w", encoding="utf-8") as f:
             json.dump(metadata, f, indent=2)
-        os.replace(tmp_meta, DELAY_METADATA_PATH)
+        os.replace(tmp_meta, meta_path)
         return metadata

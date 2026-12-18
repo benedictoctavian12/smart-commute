@@ -7,9 +7,14 @@ import joblib
 import pandas as pd
 
 from app.core.logging_config import get_logger
-from app.ml.air_quality.aq_fetcher import AQ_DATASET_PATH, AQ_FEATURE_COLUMNS, AQ_LOCK
-from app.ml.air_quality.aq_trainer import AQ_METADATA_PATH, AQ_MODEL_PATH, train_air_quality_model
+from app.ml.air_quality.aq_fetcher import AQ_DATASET_FILENAME, AQ_FEATURE_COLUMNS, AQ_LOCK
+from app.ml.air_quality.aq_trainer import (
+    AQ_METADATA_FILENAME,
+    AQ_MODEL_FILENAME,
+    train_air_quality_model,
+)
 from app.ml.congestion.bpr_simulator import is_rush_hour_flag
+from app.ml.storage import resolve_artifact_read_path, resolve_data_read_path
 
 logger = get_logger(__name__)
 
@@ -22,9 +27,14 @@ def reload_air_quality_model() -> Dict[str, Any]:
     """Load or reload trained GradientBoostingRegressor air quality model into memory."""
     global _aq_model, _aq_metadata
     with _AQ_MODEL_LOCK:
-        meta = train_air_quality_model(refresh_data=False) if (not AQ_MODEL_PATH.exists() or not AQ_METADATA_PATH.exists()) else None
-        _aq_model = joblib.load(AQ_MODEL_PATH)
-        with open(AQ_METADATA_PATH, "r", encoding="utf-8") as f:
+        model_path = resolve_artifact_read_path(AQ_MODEL_FILENAME)
+        meta_path = resolve_artifact_read_path(AQ_METADATA_FILENAME)
+        meta = train_air_quality_model(refresh_data=False) if (not model_path.exists() or not meta_path.exists()) else None
+        if meta is not None:
+            model_path = resolve_artifact_read_path(AQ_MODEL_FILENAME)
+            meta_path = resolve_artifact_read_path(AQ_METADATA_FILENAME)
+        _aq_model = joblib.load(model_path)
+        with open(meta_path, "r", encoding="utf-8") as f:
             _aq_metadata = json.load(f)
         if meta is not None:
             _aq_metadata = meta
@@ -41,16 +51,18 @@ def initialize_air_quality_model() -> Dict[str, Any]:
 def get_air_quality_status() -> Dict[str, Any]:
     """Return air quality model evaluation metadata merged with live CSV count."""
     meta = initialize_air_quality_model()
-    if AQ_METADATA_PATH.exists():
+    meta_path = resolve_artifact_read_path(AQ_METADATA_FILENAME)
+    if meta_path.exists():
         try:
-            with open(AQ_METADATA_PATH, "r", encoding="utf-8") as f:
+            with open(meta_path, "r", encoding="utf-8") as f:
                 meta = json.load(f)
         except Exception:
             pass
-    if AQ_DATASET_PATH.exists():
+    dataset_path = resolve_data_read_path(AQ_DATASET_FILENAME)
+    if dataset_path.exists():
         try:
             with AQ_LOCK:
-                meta["total_records"] = int(len(pd.read_csv(AQ_DATASET_PATH)))
+                meta["total_records"] = int(len(pd.read_csv(dataset_path)))
         except Exception:
             pass
     return meta

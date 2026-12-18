@@ -7,15 +7,16 @@ from typing import Dict
 from fastapi import APIRouter
 
 from app.ml.air_quality import aq_predictor
-from app.ml.air_quality.aq_fetcher import AQ_DATASET_PATH
-from app.ml.air_quality.aq_trainer import AQ_MODEL_PATH
+from app.ml.air_quality.aq_fetcher import AQ_DATASET_FILENAME
+from app.ml.air_quality.aq_trainer import AQ_MODEL_FILENAME
 from app.ml.congestion import congestion_predictor
-from app.ml.congestion.congestion_trainer import MODEL_PATH
-from app.ml.congestion.dataset_store import DATASET_PATH
+from app.ml.congestion.congestion_trainer import MODEL_FILENAME
+from app.ml.congestion.dataset_store import DATASET_FILENAME
 from app.ml.delay_risk import delay_predictor
-from app.ml.delay_risk.delay_dataset import DELAY_DATASET_PATH
-from app.ml.delay_risk.delay_trainer import DELAY_MODEL_PATH
+from app.ml.delay_risk.delay_dataset import DELAY_DATASET_FILENAME
+from app.ml.delay_risk.delay_trainer import DELAY_MODEL_FILENAME
 from app.ml.predictor import initialize_ml_engine
+from app.ml.storage import resolve_artifact_read_path, resolve_data_read_path
 from app.schemas.health_schema import HealthCheckResponse
 
 router = APIRouter(prefix="/api", tags=["Health Check"])
@@ -35,14 +36,14 @@ def _inspect_system_health() -> HealthCheckResponse:
         initialize_ml_engine()
 
     models_loaded: Dict[str, bool] = {
-        "commute_model": congestion_predictor._model is not None and _is_non_empty_file(MODEL_PATH),
-        "air_quality_model": aq_predictor._aq_model is not None and _is_non_empty_file(AQ_MODEL_PATH),
-        "delay_classifier": delay_predictor._delay_model is not None and _is_non_empty_file(DELAY_MODEL_PATH),
+        "commute_model": congestion_predictor._model is not None and _is_non_empty_file(resolve_artifact_read_path(MODEL_FILENAME)),
+        "air_quality_model": aq_predictor._aq_model is not None and _is_non_empty_file(resolve_artifact_read_path(AQ_MODEL_FILENAME)),
+        "delay_classifier": delay_predictor._delay_model is not None and _is_non_empty_file(resolve_artifact_read_path(DELAY_MODEL_FILENAME)),
     }
     datasets_available: Dict[str, bool] = {
-        "traffic_dataset.csv": _is_non_empty_file(DATASET_PATH),
-        "air_quality_dataset.csv": _is_non_empty_file(AQ_DATASET_PATH),
-        "delay_dataset.csv": _is_non_empty_file(DELAY_DATASET_PATH),
+        "traffic_dataset.csv": _is_non_empty_file(resolve_data_read_path(DATASET_FILENAME)),
+        "air_quality_dataset.csv": _is_non_empty_file(resolve_data_read_path(AQ_DATASET_FILENAME)),
+        "delay_dataset.csv": _is_non_empty_file(resolve_data_read_path(DELAY_DATASET_FILENAME)),
     }
 
     all_models_ready = all(models_loaded.values())
