@@ -200,63 +200,104 @@ body {
   }
 }
 
-/* Stacked Card-Swap Section Architecture (60 FPS GPU Transform + Opacity, Zero Rigid Dividers) */
-.section-card-deck {
-  transform-origin: center top;
+/* Single-Active Full-Screen Deck Card-Swap Architecture (60 FPS GPU Transform + Opacity) */
+.page-deck-card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  background-color: #0e1013;
+  transform-origin: center center;
 }
 
-.section-card-deck[data-swap="entering-up"],
-.section-card-deck[data-swap="entering-down"],
-.section-card-deck[data-swap="receding"] {
-  will-change: transform, opacity;
+.page-deck-card[data-deck-role="entering"],
+.page-deck-card[data-deck-role="leaving"] {
+  will-change: transform, opacity, border-radius;
 }
 
-.section-card-stacked {
-  border-top-left-radius: 26px;
-  border-top-right-radius: 26px;
+.page-deck-card[data-deck-role="leaving"] {
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+
+.page-deck-card[data-deck-role="entering"] {
   box-shadow:
-    0 -22px 58px rgba(0, 0, 0, 0.54),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    0 -24px 68px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-@keyframes cardSwapEnterUp {
+/* Forward Card-Swap (direction = 1: beranda -> simulasi -> metodologi) */
+@keyframes deckLeaveForward {
   0% {
-    opacity: 0.8;
-    transform: translate3d(0, 34px, 0) scale(0.985);
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    border-radius: 0px;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -6vh, 0) scale(0.94);
+    border-radius: 28px;
+  }
+}
+
+@keyframes deckEnterForward {
+  0% {
+    opacity: 0.6;
+    transform: translate3d(0, 14vh, 0) scale(0.98);
+    border-radius: 28px;
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
+    border-radius: 0px;
   }
 }
 
-@keyframes cardSwapEnterDown {
+/* Backward Card-Swap (direction = -1: metodologi -> simulasi -> beranda) */
+@keyframes deckLeaveBackward {
   0% {
-    opacity: 0.78;
-    transform: translate3d(0, -24px, 0) scale(0.975);
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    border-radius: 0px;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 8vh, 0) scale(0.94);
+    border-radius: 28px;
+  }
+}
+
+@keyframes deckEnterBackward {
+  0% {
+    opacity: 0.6;
+    transform: translate3d(0, -10vh, 0) scale(0.98);
+    border-radius: 28px;
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
+    border-radius: 0px;
   }
 }
 
-.section-card-deck[data-swap="entering-up"] {
-  animation: cardSwapEnterUp 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.page-deck-card[data-deck-role="leaving"][data-deck-dir="1"] {
+  animation: deckLeaveForward 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.section-card-deck[data-swap="entering-down"] {
-  animation: cardSwapEnterDown 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.page-deck-card[data-deck-role="entering"][data-deck-dir="1"] {
+  animation: deckEnterForward 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.section-card-deck[data-swap="receding"] {
-  transition:
-    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 460ms cubic-bezier(0.22, 1, 0.36, 1);
-  transform: translate3d(0, -14px, 0) scale(0.96);
-  opacity: 0.68;
-  border-radius: 26px;
+.page-deck-card[data-deck-role="leaving"][data-deck-dir="-1"] {
+  animation: deckLeaveBackward 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.page-deck-card[data-deck-role="entering"][data-deck-dir="-1"] {
+  animation: deckEnterBackward 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* Periodic Iconic Hero Flybys (#beranda — staggered 10s–15s calm rest intervals) */
@@ -673,21 +714,15 @@ body {
 [data-lite-mode="true"] .hero-drone-pass,
 [data-lite-mode="true"] .pipeline-flow-line,
 [data-lite-mode="true"] .pipeline-flow-line-reverse,
-[data-lite-mode="true"] .section-card-deck[data-swap="entering-up"],
-[data-lite-mode="true"] .section-card-deck[data-swap="entering-down"] {
+[data-lite-mode="true"] .page-deck-card[data-deck-role="entering"],
+[data-lite-mode="true"] .page-deck-card[data-deck-role="leaving"] {
   animation: none !important;
 }
 
-[data-lite-mode="true"] .section-card-deck,
 [data-lite-mode="true"] .ornament-reveal {
   transition: none !important;
   opacity: 1 !important;
   transform: none !important;
-}
-
-[data-lite-mode="true"] .section-card-deck[data-swap="receding"] {
-  transform: none !important;
-  opacity: 1 !important;
 }
 
 /* Respect prefers-reduced-motion */
@@ -717,11 +752,10 @@ body {
   .hero-drone-pass,
   .pipeline-flow-line,
   .pipeline-flow-line-reverse,
-  .section-card-deck[data-swap="entering-up"],
-  .section-card-deck[data-swap="entering-down"] {
+  .page-deck-card[data-deck-role="entering"],
+  .page-deck-card[data-deck-role="leaving"] {
     animation: none !important;
   }
-  .section-card-deck,
   .ornament-reveal {
     transition: none !important;
     opacity: 1 !important;

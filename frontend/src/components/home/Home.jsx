@@ -8,7 +8,7 @@ export default function Home({ onStart, onNavigateMethodology }) {
     <div className="relative w-full overflow-x-clip">
       <HeroCityScene />
 
-      <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-14 sm:pt-10 sm:pb-20 flex flex-col gap-10 sm:gap-14">
+      <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-8 sm:pt-7 sm:pb-10 flex flex-col gap-7 sm:gap-9">
         {/* Top unified live status strip */}
         <SystemStatusBar />
 

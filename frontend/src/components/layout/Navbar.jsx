@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react'
 import NavBrand from './navbar/NavBrand'
 
 const NAV_ITEMS = [
@@ -7,42 +6,19 @@ const NAV_ITEMS = [
   { id: 'metodologi', label: 'Cara Kerja' },
 ]
 
-export default function Navbar({ activeSection = 'beranda', onNavigate }) {
-  const [scrollProgress, setScrollProgress] = useState(0)
-
-  useEffect(() => {
-    let rafId = null
-    const updateProgress = () => {
-      rafId = null
-      const scrollTop = window.scrollY || document.documentElement.scrollTop || 0
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight
-      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0
-      setScrollProgress(pct)
-    }
-
-    const handleScroll = () => {
-      if (rafId === null) {
-        rafId = window.requestAnimationFrame(updateProgress)
-      }
-    }
-
-    handleScroll()
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    window.addEventListener('resize', handleScroll, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', handleScroll)
-      window.removeEventListener('resize', handleScroll)
-      if (rafId !== null) window.cancelAnimationFrame(rafId)
-    }
-  }, [])
-
+export default function Navbar({ activeSection = 'beranda', onNavigate, progressPct }) {
   const activeIndex = Math.max(
     0,
     NAV_ITEMS.findIndex((item) => item.id === activeSection)
   )
 
+  const resolvedProgress =
+    typeof progressPct === 'number' && Number.isFinite(progressPct)
+      ? Math.min(100, Math.max(0, progressPct))
+      : ((activeIndex + 1) / NAV_ITEMS.length) * 100
+
   return (
-    <header className="sticky top-0 z-[1100] w-full bg-[#0e1013]/85 backdrop-blur-md border-b border-white/10">
+    <header className="fixed top-0 inset-x-0 z-[1100] w-full bg-[#0e1013]/85 backdrop-blur-md border-b border-white/10">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
         <NavBrand onNavigateHome={() => onNavigate('beranda')} />
 
@@ -87,8 +63,8 @@ export default function Navbar({ activeSection = 'beranda', onNavigate }) {
         className="absolute bottom-0 left-0 right-0 h-[1px] bg-white/[0.04] overflow-hidden"
       >
         <div
-          className="h-full bg-emerald-500/75 transition-[width] duration-75"
-          style={{ width: `${scrollProgress}%` }}
+          className="h-full bg-emerald-500/80 transition-[width] duration-300 ease-out"
+          style={{ width: `${resolvedProgress}%` }}
         />
       </div>
     </header>

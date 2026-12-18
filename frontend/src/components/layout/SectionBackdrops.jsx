@@ -78,12 +78,14 @@ function useScrollParallax(containerRef, layerRef, { maxShift = 24, enabled = tr
       }
     }
 
+    const scrollHost = container.closest('[data-card-scroller="true"]') || window
+
     update()
-    window.addEventListener('scroll', onScroll, { passive: true })
+    scrollHost.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onScroll, { passive: true })
 
     return () => {
-      window.removeEventListener('scroll', onScroll)
+      scrollHost.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)
       if (rafId !== null) window.cancelAnimationFrame(rafId)
       if (layer) layer.style.transform = 'translate3d(0, 0, 0)'
