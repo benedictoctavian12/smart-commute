@@ -1,403 +1,257 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import * as THREE from 'three'
-import SceneErrorBoundary from './SceneErrorBoundary'
-import { disposeThreeScene, use3DPerformance } from './use3DPerformance'
+import { useEffect, useState } from 'react'
+import { useLiteMode } from './use3DPerformance'
 
-function seededRandom(seed) {
-  let s = seed >>> 0
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0
-    return s / 4294967296
-  }
-}
-
-const CITY_BUILDINGS = (() => {
-  const rand = seededRandom(202604)
-  const items = []
-  const gridRange = 5
-  for (let gx = -gridRange; gx <= gridRange; gx++) {
-    for (let gz = -gridRange; gz <= gridRange; gz++) {
-      if (Math.abs(gx) <= 1 || Math.abs(gz) <= 1) continue
-      if (Math.abs(gx) < 2.6 && Math.abs(gz) < 2.6) continue
-      if (rand() < 0.42) continue
-
-      const x = gx * 2.35 + (rand() - 0.5) * 0.35
-      const z = gz * 2.35 + (rand() - 0.5) * 0.35
-      const distCenter = Math.hypot(x, z)
-      const districtBoost = Math.max(0.4, 1.3 - distCenter / 18)
-      const width = 0.85 + rand() * 0.65
-      const depth = 0.85 + rand() * 0.65
-      const height = (1.1 + rand() * 4.4) * districtBoost + (rand() > 0.88 ? 2.0 : 0)
-
-      const paletteRoll = rand()
-      let color = '#0f172a'
-      let accent = '#38bdf8'
-      if (paletteRoll > 0.72) {
-        color = '#172554'
-        accent = '#818cf8'
-      } else if (paletteRoll > 0.45) {
-        color = '#132a3e'
-        accent = '#2dd4bf'
-      }
-
-      items.push({ x, z, width, depth, height, color, accent })
-    }
-  }
-  return items.slice(0, 36)
-})()
-
-const TRAFFIC_PARTICLES = (() => {
-  const rand = seededRandom(88912)
-  const items = []
-  const lanes = [
-    { axis: 'z', fixed: -0.75, dir: 1, color: '#38bdf8' },
-    { axis: 'z', fixed: 0.75, dir: -1, color: '#38bdf8' },
-    { axis: 'x', fixed: -0.75, dir: 1, color: '#2dd4bf' },
-    { axis: 'x', fixed: 0.75, dir: -1, color: '#818cf8' },
-  ]
-  for (let i = 0; i < 20; i++) {
-    const lane = lanes[i % lanes.length]
-    items.push({
-      axis: lane.axis,
-      fixed: lane.fixed,
-      dir: lane.dir,
-      offset: (rand() - 0.5) * 26,
-      speed: 2.6 + rand() * 3.0,
-      length: 0.45 + rand() * 0.35,
-      color: lane.color,
-    })
-  }
-  return items
-})()
-
-function SceneDisposer() {
-  const { scene, gl } = useThree()
-  useEffect(() => {
-    return () => {
-      disposeThreeScene(scene, gl)
-    }
-  }, [scene, gl])
-  return null
-}
-
-function InstancedCitySkyline() {
-  const buildingRef = useRef(null)
-  const beaconRef = useRef(null)
+function useHeroMotionEnabled(paused) {
+  const { liteMode } = useLiteMode()
+  const [reducedMotion, setReducedMotion] = useState(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  })
 
   useEffect(() => {
-    const bMesh = buildingRef.current
-    const capMesh = beaconRef.current
-    if (!bMesh || !capMesh) return
-
-    const dummy = new THREE.Object3D()
-    const color = new THREE.Color()
-
-    CITY_BUILDINGS.forEach((b, i) => {
-      dummy.position.set(b.x, b.height / 2, b.z)
-      dummy.scale.set(b.width, b.height, b.depth)
-      dummy.rotation.set(0, 0, 0)
-      dummy.updateMatrix()
-      bMesh.setMatrixAt(i, dummy.matrix)
-      color.set(b.color)
-      bMesh.setColorAt(i, color)
-
-      dummy.position.set(b.x, b.height + 0.045, b.z)
-      dummy.scale.set(b.width * 0.86, 0.08, b.depth * 0.86)
-      dummy.updateMatrix()
-      capMesh.setMatrixAt(i, dummy.matrix)
-      color.set(b.accent)
-      capMesh.setColorAt(i, color)
-    })
-
-    bMesh.instanceMatrix.needsUpdate = true
-    if (bMesh.instanceColor) bMesh.instanceColor.needsUpdate = true
-    capMesh.instanceMatrix.needsUpdate = true
-    if (capMesh.instanceColor) capMesh.instanceColor.needsUpdate = true
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const onChange = (e) => setReducedMotion(e.matches)
+    if (mq.addEventListener) {
+      mq.addEventListener('change', onChange)
+      return () => mq.removeEventListener('change', onChange)
+    }
+    mq.addListener(onChange)
+    return () => mq.removeListener(onChange)
   }, [])
 
-  return (
-    <group>
-      <instancedMesh ref={buildingRef} args={[null, null, CITY_BUILDINGS.length]}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial roughness={0.6} metalness={0.3} />
-      </instancedMesh>
-      <instancedMesh ref={beaconRef} args={[null, null, CITY_BUILDINGS.length]}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshBasicMaterial toneMapped={false} />
-      </instancedMesh>
-    </group>
-  )
+  return !paused && !liteMode && !reducedMotion
 }
 
-function MonasLandmark() {
-  const flameRef = useRef(null)
-
-  useFrame(({ clock }) => {
-    if (!flameRef.current) return
-    const t = clock.getElapsedTime()
-    flameRef.current.rotation.y = t * 0.7
-  })
-
-  return (
-    <group position={[-1.4, 0, -1.4]}>
-      <mesh position={[0, 0.25, 0]}>
-        <boxGeometry args={[1.3, 0.5, 1.3]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.45} metalness={0.45} />
-      </mesh>
-      <mesh position={[0, 2.75, 0]}>
-        <cylinderGeometry args={[0.14, 0.28, 4.1, 4]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.25} metalness={0.45} />
-      </mesh>
-      <mesh ref={flameRef} position={[0, 5.15, 0]}>
-        <octahedronGeometry args={[0.24, 0]} />
-        <meshBasicMaterial color="#fbbf24" toneMapped={false} />
-      </mesh>
-    </group>
-  )
-}
-
-function ElevatedKrlRail() {
-  const trainRef = useRef(null)
-
-  const { curve, tubeGeo, railGlowGeo } = useMemo(() => {
-    const pts = [
-      new THREE.Vector3(-15, 1.65, -7),
-      new THREE.Vector3(-6, 1.85, -2.5),
-      new THREE.Vector3(0, 1.95, 1.2),
-      new THREE.Vector3(7, 1.85, 4.0),
-      new THREE.Vector3(15, 1.65, 7.2),
-    ]
-    const spline = new THREE.CatmullRomCurve3(pts)
-    const deck = new THREE.TubeGeometry(spline, 22, 0.15, 5, false)
-    const glow = new THREE.TubeGeometry(spline, 22, 0.05, 5, false)
-    return { curve: spline, tubeGeo: deck, railGlowGeo: glow }
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      tubeGeo.dispose()
-      railGlowGeo.dispose()
-    }
-  }, [tubeGeo, railGlowGeo])
-
-  const trainOffset = useMemo(() => new THREE.Vector3(0, 0.22, 0), [])
-  const lookTarget = useMemo(() => new THREE.Vector3(), [])
-
-  useFrame(({ clock }) => {
-    const group = trainRef.current
-    if (!group) return
-    const u = ((clock.getElapsedTime() * 0.06) % 1 + 1) % 1
-    const pos = curve.getPointAt(u)
-    const tangent = curve.getTangentAt(u)
-    group.position.copy(pos).add(trainOffset)
-    lookTarget.copy(pos).add(tangent)
-    group.lookAt(lookTarget)
-  })
-
-  return (
-    <group>
-      <mesh geometry={tubeGeo}>
-        <meshStandardMaterial color="#1e293b" roughness={0.5} metalness={0.5} />
-      </mesh>
-      <mesh geometry={railGlowGeo} position={[0, 0.14, 0]}>
-        <meshBasicMaterial color="#34d399" toneMapped={false} />
-      </mesh>
-      <group ref={trainRef}>
-        <mesh position={[0, 0, -0.56]}>
-          <boxGeometry args={[0.25, 0.22, 0.48]} />
-          <meshBasicMaterial color="#34d399" toneMapped={false} />
-        </mesh>
-        <mesh position={[0, 0, 0]}>
-          <boxGeometry args={[0.25, 0.22, 0.48]} />
-          <meshBasicMaterial color="#a7f3d0" toneMapped={false} />
-        </mesh>
-        <mesh position={[0, 0, 0.56]}>
-          <boxGeometry args={[0.25, 0.22, 0.48]} />
-          <meshBasicMaterial color="#34d399" toneMapped={false} />
-        </mesh>
-      </group>
-    </group>
-  )
-}
-
-function TrafficFlowParticles() {
-  const meshRef = useRef(null)
-  const dummy = useMemo(() => new THREE.Object3D(), [])
-
-  useEffect(() => {
-    const mesh = meshRef.current
-    if (!mesh) return
-    const color = new THREE.Color()
-    TRAFFIC_PARTICLES.forEach((p, idx) => {
-      color.set(p.color)
-      mesh.setColorAt(idx, color)
-    })
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-  }, [])
-
-  useFrame(({ clock }) => {
-    const mesh = meshRef.current
-    if (!mesh) return
-    const t = clock.getElapsedTime()
-    const span = 26
-    const half = span / 2
-
-    for (let i = 0; i < TRAFFIC_PARTICLES.length; i++) {
-      const p = TRAFFIC_PARTICLES[i]
-      const raw = p.offset + t * p.speed * p.dir
-      const wrapped = ((((raw + half) % span) + span) % span) - half
-      if (p.axis === 'z') {
-        dummy.position.set(p.fixed, 0.08, wrapped)
-        dummy.scale.set(0.08, 0.06, p.length)
-      } else {
-        dummy.position.set(wrapped, 0.08, p.fixed)
-        dummy.scale.set(p.length, 0.06, 0.08)
-      }
-      dummy.updateMatrix()
-      mesh.setMatrixAt(i, dummy.matrix)
-    }
-    mesh.instanceMatrix.needsUpdate = true
-  })
-
-  return (
-    <instancedMesh ref={meshRef} args={[null, null, TRAFFIC_PARTICLES.length]}>
-      <boxGeometry args={[1, 1, 1]} />
-      <meshBasicMaterial toneMapped={false} />
-    </instancedMesh>
-  )
-}
-
-function HighwayCorridors() {
-  return (
-    <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-        <planeGeometry args={[46, 46]} />
-        <meshStandardMaterial color="#020617" roughness={0.95} metalness={0.1} />
-      </mesh>
-      <gridHelper args={[36, 20, '#0f2942', '#09152b']} position={[0, 0.005, 0]} />
-
-      <mesh position={[0, 0.015, 0]}>
-        <boxGeometry args={[2.0, 0.02, 30]} />
-        <meshStandardMaterial color="#0b1324" roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.012, 0]}>
-        <boxGeometry args={[30, 0.02, 2.0]} />
-        <meshStandardMaterial color="#0b1324" roughness={0.8} />
-      </mesh>
-    </group>
-  )
-}
-
-function ParallaxCameraRig({ pointerRef, scrollRef }) {
-  const targetLook = useMemo(() => new THREE.Vector3(0, 1.4, 0), [])
-
-  useFrame((state) => {
-    const cam = state.camera
-    const t = state.clock.getElapsedTime()
-    const px = pointerRef.current.x
-    const py = pointerRef.current.y
-    const sp = scrollRef.current
-
-    const desiredX = 14.5 + px * 2.4 - sp * 1.6 + Math.sin(t * 0.2) * 0.7
-    const desiredY = 10.6 - py * 1.2 + sp * 4.0 + Math.cos(t * 0.16) * 0.3
-    const desiredZ = 14.5 - px * 2.0 + sp * 3.2 + Math.cos(t * 0.2) * 0.7
-
-    cam.position.x += (desiredX - cam.position.x) * 0.045
-    cam.position.y += (desiredY - cam.position.y) * 0.045
-    cam.position.z += (desiredZ - cam.position.z) * 0.045
-    targetLook.set(0, 1.4 - sp * 1.0, 0)
-    cam.lookAt(targetLook)
-  })
-
-  return null
-}
-
-function StaticCssCityFallback() {
-  return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none bg-slate-950" />
-  )
-}
-
+/**
+ * Lightweight CSS 3D + SVG Hero Backdrop for #beranda (Zero WebGL Canvas).
+ * Features a periodic iconic KRL commuter shuttle gliding along a subtle elevated track
+ * and a calm weather-monitoring drone flyby on staggered intervals (6-12s+ rest rhythm).
+ */
 export default function HeroCityScene({ paused = false, className = '' }) {
-  const pointerRef = useRef({ x: 0, y: 0 })
-  const scrollRef = useRef(0)
-  const { containerRef, shouldMountCanvas, shouldAnimate } = use3DPerformance({
-    forceStatic: paused,
-    rootMargin: '80px 0px',
-  })
-
-  useEffect(() => {
-    if (!shouldMountCanvas || typeof window === 'undefined') return undefined
-    const handlePointerMove = (event) => {
-      const nx = (event.clientX / window.innerWidth) * 2 - 1
-      const ny = (event.clientY / window.innerHeight) * 2 - 1
-      pointerRef.current.x = Math.max(-1, Math.min(1, nx))
-      pointerRef.current.y = Math.max(-1, Math.min(1, ny))
-    }
-    const handleScroll = () => {
-      const h = Math.max(1, window.innerHeight)
-      scrollRef.current = Math.min(1, Math.max(0, window.scrollY / h))
-    }
-    handleScroll()
-    window.addEventListener('pointermove', handlePointerMove, { passive: true })
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => {
-      window.removeEventListener('pointermove', handlePointerMove)
-      window.removeEventListener('scroll', handleScroll)
-    }
-  }, [shouldMountCanvas])
+  const motionEnabled = useHeroMotionEnabled(paused)
 
   return (
     <div
-      ref={containerRef}
-      className={`absolute inset-0 overflow-hidden pointer-events-none touch-pan-y ${className}`}
-      style={{ pointerEvents: 'none', touchAction: 'pan-y' }}
+      aria-hidden="true"
+      className={`pointer-events-none select-none absolute inset-0 overflow-hidden ${className}`}
     >
-      {!shouldMountCanvas ? (
-        <StaticCssCityFallback />
-      ) : (
-        <SceneErrorBoundary fallback={<StaticCssCityFallback />}>
-          <Canvas
-            dpr={[1, 1.2]}
-            shadows={false}
-            frameloop={shouldAnimate ? 'always' : 'never'}
-            camera={{ position: [14.5, 10.6, 14.5], fov: 38, near: 0.5, far: 80 }}
-            gl={{
-              antialias: false,
-              powerPreference: 'high-performance',
-              alpha: false,
-              stencil: false,
-              depth: true,
-            }}
-            className="pointer-events-none touch-pan-y"
-            style={{ pointerEvents: 'none', touchAction: 'pan-y' }}
-            onCreated={({ gl }) => {
-              gl.domElement.style.pointerEvents = 'none'
-              gl.domElement.style.touchAction = 'pan-y'
-              if (gl.domElement.parentElement) {
-                gl.domElement.parentElement.style.pointerEvents = 'none'
-                gl.domElement.parentElement.style.touchAction = 'pan-y'
-              }
-            }}
-          >
-            <SceneDisposer />
-            <color attach="background" args={['#020617']} />
-            <fog attach="fog" args={['#020617', 16, 38]} />
+      {/* Soft top-right atmospheric depth glow */}
+      <div
+        className="ambient-glow-orb animate-ambient-drift -top-24 right-[6%] w-[520px] h-[340px]"
+        style={{
+          background:
+            'radial-gradient(circle at center, rgba(16, 185, 129, 0.085) 0%, rgba(16, 185, 129, 0.02) 48%, transparent 72%)',
+        }}
+      />
 
-            <ambientLight intensity={0.65} />
-            <hemisphereLight args={['#38bdf8', '#020617', 0.7]} />
-            <directionalLight position={[12, 18, 10]} intensity={1.1} color="#7dd3fc" />
+      {/* Subtle CSS 3D Perspective Horizon Plane (lower-right background depth) */}
+      <div className="mini-3d-stage hidden sm:block absolute bottom-4 right-[-4%] w-[64%] h-44 opacity-[0.22]">
+        <div
+          className="w-full h-full"
+          style={{
+            transform: 'rotateX(72deg) rotateZ(-8deg)',
+            transformOrigin: '50% 80%',
+          }}
+        >
+          <svg viewBox="0 0 800 220" preserveAspectRatio="none" className="w-full h-full">
+            <g stroke="rgba(255,255,255,0.16)" strokeWidth="0.9">
+              <line x1="0" y1="40" x2="800" y2="40" />
+              <line x1="0" y1="95" x2="800" y2="95" />
+              <line x1="0" y1="150" x2="800" y2="150" />
+              <line x1="120" y1="0" x2="60" y2="220" />
+              <line x1="280" y1="0" x2="250" y2="220" />
+              <line x1="440" y1="0" x2="450" y2="220" />
+              <line x1="600" y1="0" x2="650" y2="220" />
+            </g>
+          </svg>
+        </div>
+      </div>
 
-            <HighwayCorridors />
-            <InstancedCitySkyline />
-            <MonasLandmark />
-            <ElevatedKrlRail />
-            <TrafficFlowParticles />
-            <ParallaxCameraRig pointerRef={pointerRef} scrollRef={scrollRef} />
-          </Canvas>
-        </SceneErrorBoundary>
-      )}
+      {/* Main Horizon Curves + Periodic Weather Drone & Iconic KRL Commuter Shuttle */}
+      <svg
+        viewBox="0 0 1440 560"
+        preserveAspectRatio="xMidYMid slice"
+        className="absolute inset-0 w-full h-full"
+      >
+        <defs>
+          <linearGradient id="heroKrlTrail" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#10b981" stopOpacity="0" />
+            <stop offset="65%" stopColor="#10b981" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#6ee7b7" stopOpacity="0.95" />
+          </linearGradient>
+          <linearGradient id="heroDroneTrail" x1="100%" y1="0%" x2="0%" y2="0%">
+            <stop offset="0%" stopColor="#e4e4e7" stopOpacity="0" />
+            <stop offset="70%" stopColor="#a1a1aa" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#34d399" stopOpacity="0.85" />
+          </linearGradient>
+          <linearGradient id="heroSkylineFade" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.02" />
+            <stop offset="55%" stopColor="#ffffff" stopOpacity="0.1" />
+            <stop offset="85%" stopColor="#10b981" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+
+        {/* Minimalist Jakarta Architectural Skyline Silhouette (far right horizon) */}
+        <g
+          fill="none"
+          stroke="url(#heroSkylineFade)"
+          strokeWidth="1"
+          opacity="0.7"
+        >
+          <path d="M 880 330 L 880 278 L 916 278 L 916 330 M 930 330 L 930 248 L 964 248 L 964 330 M 982 330 L 982 214 L 994 214 L 997 176 L 1000 214 L 1012 214 L 1012 330 M 1028 330 L 1028 262 L 1072 262 L 1072 330 M 1088 330 L 1088 232 L 1126 232 L 1126 330 M 1142 330 L 1142 284 L 1188 284 L 1188 330" />
+        </g>
+
+        {/* Subtle Route & Viaduct Horizon Lines */}
+        <path
+          d="M -60 408 C 240 342, 540 426, 860 322 S 1220 250, 1500 288"
+          fill="none"
+          stroke="rgba(255,255,255,0.08)"
+          strokeWidth="1.2"
+        />
+        <path
+          d="M -60 408 C 240 342, 540 426, 860 322 S 1220 250, 1500 288"
+          fill="none"
+          stroke="#10b981"
+          strokeOpacity="0.28"
+          strokeWidth="1.2"
+          strokeDasharray="10 22"
+          className="animate-route-stream"
+        />
+        <path
+          d="M -60 198 C 320 142, 620 230, 960 156 S 1260 112, 1500 132"
+          fill="none"
+          stroke="rgba(255,255,255,0.06)"
+          strokeWidth="1"
+          strokeDasharray="5 20"
+          className="animate-route-stream-slow"
+        />
+
+        {/* Iconic Elevated Rail Viaduct Track (clean horizontal sweep in upper-mid right) */}
+        <line
+          x1="0"
+          y1="330"
+          x2="1440"
+          y2="330"
+          stroke="rgba(255,255,255,0.07)"
+          strokeWidth="1"
+        />
+
+        {/* Periodic Iconic Mini KRL Commuter Shuttle (~15s cycle: ~5s smooth pass + ~10s calm rest) */}
+        {motionEnabled ? (
+          <g className="hero-krl-pass">
+            {/* Luminous emerald light trail */}
+            <rect x="-132" y="328.8" width="132" height="2.4" rx="1.2" fill="url(#heroKrlTrail)" />
+            {/* Sleek 2-car mini KRL silhouette */}
+            <rect
+              x="0"
+              y="322"
+              width="34"
+              height="8"
+              rx="2.5"
+              fill="#13161b"
+              stroke="#34d399"
+              strokeWidth="1"
+            />
+            <rect
+              x="37"
+              y="322"
+              width="38"
+              height="8"
+              rx="3"
+              fill="#13161b"
+              stroke="#6ee7b7"
+              strokeWidth="1.1"
+            />
+            {/* Warm cabin window lights */}
+            <rect x="6" y="324.5" width="6" height="2.2" rx="0.8" fill="#6ee7b7" opacity="0.8" />
+            <rect x="15" y="324.5" width="6" height="2.2" rx="0.8" fill="#6ee7b7" opacity="0.8" />
+            <rect x="24" y="324.5" width="6" height="2.2" rx="0.8" fill="#6ee7b7" opacity="0.8" />
+            <rect x="43" y="324.5" width="7" height="2.2" rx="0.8" fill="#a7f3d0" opacity="0.9" />
+            <rect x="53" y="324.5" width="7" height="2.2" rx="0.8" fill="#a7f3d0" opacity="0.9" />
+            {/* Front headlight beam */}
+            <polygon points="75,326 102,322 102,331" fill="#34d399" opacity="0.22" />
+            <circle cx="74" cy="326" r="1.6" fill="#a7f3d0" />
+          </g>
+        ) : (
+          <g transform="translate(1030, 0)" opacity="0.45">
+            <rect x="-70" y="328.8" width="70" height="2" rx="1" fill="url(#heroKrlTrail)" />
+            <rect
+              x="0"
+              y="322"
+              width="36"
+              height="8"
+              rx="2.5"
+              fill="#13161b"
+              stroke="#34d399"
+              strokeWidth="1"
+            />
+            <rect x="6" y="324.5" width="6" height="2.2" rx="0.8" fill="#6ee7b7" opacity="0.7" />
+            <rect x="16" y="324.5" width="6" height="2.2" rx="0.8" fill="#6ee7b7" opacity="0.7" />
+          </g>
+        )}
+
+        {/* Periodic Weather-Monitoring Drone / Glider Silhouette (~20s staggered cycle: ~5.5s pass + ~14.5s rest) */}
+        {motionEnabled && (
+          <g className="hero-drone-pass">
+            {/* Thin horizon contrail */}
+            <line
+              x1="14"
+              y1="96"
+              x2="132"
+              y2="96"
+              stroke="url(#heroDroneTrail)"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+            />
+            {/* Minimal sleek weather-monitor drone/aircraft silhouette facing left */}
+            <path
+              d="M 0 96 L 14 92 L 24 92 L 19 96 L 24 100 L 14 100 Z"
+              fill="#e4e4e7"
+              fillOpacity="0.82"
+            />
+            <line x1="9" y1="88" x2="15" y2="104" stroke="#6ee7b7" strokeWidth="1.2" strokeLinecap="round" />
+            {/* Tiny weather telemetry radar ring */}
+            <circle cx="7" cy="96" r="2" fill="#34d399" />
+            <circle
+              cx="7"
+              cy="96"
+              r="7"
+              fill="none"
+              stroke="#34d399"
+              strokeWidth="0.9"
+              strokeOpacity="0.45"
+            />
+          </g>
+        )}
+      </svg>
+
+      {/* Subtle Floating Mini 3D Telemetry Compass Badge (top-right horizon edge, non-intrusive) */}
+      <div className="mini-3d-stage hidden lg:block absolute top-14 right-10 w-20 h-20 opacity-[0.28]">
+        <div className="mini-3d-gyro-outer w-full h-full">
+          <svg viewBox="0 0 100 100" className="w-full h-full">
+            <circle
+              cx="50"
+              cy="50"
+              r="42"
+              fill="none"
+              stroke="rgba(16, 185, 129, 0.55)"
+              strokeWidth="1"
+              strokeDasharray="3 5"
+            />
+            <circle
+              cx="50"
+              cy="50"
+              r="28"
+              fill="none"
+              stroke="rgba(255, 255, 255, 0.35)"
+              strokeWidth="0.8"
+            />
+            <polygon points="50,12 54,24 46,24" fill="#34d399" opacity="0.85" />
+          </svg>
+        </div>
+      </div>
     </div>
   )
 }

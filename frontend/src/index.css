@@ -200,45 +200,298 @@ body {
   }
 }
 
-/* Section Divider Line-Draw + Pulse Sweep on Viewport Entry */
-.section-rule-line {
-  transform: scaleX(0);
-  transform-origin: center;
-  opacity: 0.3;
-  transition:
-    transform 760ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 500ms ease;
+/* Stacked Card-Swap Section Architecture (60 FPS GPU Transform + Opacity, Zero Rigid Dividers) */
+.section-card-deck {
+  transform-origin: center top;
 }
 
-.section-rule-track[data-drawn="true"] .section-rule-line {
-  transform: scaleX(1);
-  opacity: 1;
+.section-card-deck[data-swap="entering-up"],
+.section-card-deck[data-swap="entering-down"],
+.section-card-deck[data-swap="receding"] {
+  will-change: transform, opacity;
 }
 
-.section-rule-pulse {
-  transform: translate3d(-120%, 0, 0);
-  opacity: 0;
+.section-card-stacked {
+  border-top-left-radius: 26px;
+  border-top-right-radius: 26px;
+  box-shadow:
+    0 -22px 58px rgba(0, 0, 0, 0.54),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-@keyframes rulePulseSweep {
+@keyframes cardSwapEnterUp {
   0% {
-    transform: translate3d(-120%, 0, 0);
-    opacity: 0;
-  }
-  18% {
-    opacity: 0.95;
-  }
-  82% {
-    opacity: 0.7;
+    opacity: 0.8;
+    transform: translate3d(0, 34px, 0) scale(0.985);
   }
   100% {
-    transform: translate3d(950%, 0, 0);
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cardSwapEnterDown {
+  0% {
+    opacity: 0.78;
+    transform: translate3d(0, -24px, 0) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.section-card-deck[data-swap="entering-up"] {
+  animation: cardSwapEnterUp 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.section-card-deck[data-swap="entering-down"] {
+  animation: cardSwapEnterDown 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.section-card-deck[data-swap="receding"] {
+  transition:
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(0, -14px, 0) scale(0.96);
+  opacity: 0.68;
+  border-radius: 26px;
+}
+
+/* Periodic Iconic Hero Flybys (#beranda — staggered 10s–15s calm rest intervals) */
+@keyframes heroKrlPass {
+  0% {
+    transform: translate3d(-180px, 0, 0);
+    opacity: 0;
+  }
+  3% {
+    opacity: 0.92;
+  }
+  31% {
+    opacity: 0.92;
+  }
+  36% {
+    transform: translate3d(1560px, 0, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(1560px, 0, 0);
     opacity: 0;
   }
 }
 
-.section-rule-track[data-drawn="true"] .section-rule-pulse {
-  animation: rulePulseSweep 1.35s cubic-bezier(0.22, 1, 0.36, 1) 180ms 1 forwards;
+@keyframes heroDronePass {
+  0%,
+  18% {
+    transform: translate3d(1540px, 0, 0);
+    opacity: 0;
+  }
+  22% {
+    opacity: 0.78;
+  }
+  44% {
+    opacity: 0.78;
+  }
+  48% {
+    transform: translate3d(-180px, -18px, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(-180px, -18px, 0);
+    opacity: 0;
+  }
+}
+
+.hero-krl-pass {
+  animation: heroKrlPass 16s cubic-bezier(0.28, 0.08, 0.22, 1) infinite;
+}
+
+.hero-drone-pass {
+  animation: heroDronePass 21s linear infinite;
+}
+
+/* Viewport-Triggered Mini 3D Ornament Reveal */
+.ornament-reveal {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.92);
+  transition:
+    opacity 720ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 760ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ornament-reveal[data-active="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* Floating Mini 3D Location Pins (#simulasi) */
+@keyframes miniPinFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotateY(-12deg);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) rotateY(12deg);
+  }
+}
+
+@keyframes miniPinRingPulse {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+.mini-3d-pin-float {
+  transform-style: preserve-3d;
+  animation: miniPinFloat 5.6s ease-in-out infinite;
+}
+
+.mini-3d-pin-float-alt {
+  transform-style: preserve-3d;
+  animation: miniPinFloat 6.8s ease-in-out -2.4s infinite;
+}
+
+.mini-3d-pin-ring {
+  animation: miniPinRingPulse 5.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* True 6-Face Pure CSS preserve-3d Isometric Data Cube + Inner Prism (#metodologi) */
+.mini-3d-cube-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.32;
+  transition:
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 700ms ease,
+    filter 700ms ease;
+  transform: rotateX(-12deg) scale(0.92);
+}
+
+.mini-3d-cube-shell.mini-3d-cube-active {
+  opacity: 0.44;
+  transform: rotateX(0deg) scale(1);
+  filter: drop-shadow(0 0 18px rgba(16, 185, 129, 0.22));
+}
+
+.mini-3d-cube {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  transform-style: preserve-3d;
+  animation: miniCubeSpin 26s linear infinite;
+}
+
+.mini-3d-face {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.045);
+  box-shadow: inset 0 0 14px rgba(16, 185, 129, 0.08);
+  backface-visibility: visible;
+}
+
+.mini-3d-face-front {
+  transform: translateZ(28px);
+}
+.mini-3d-face-back {
+  transform: rotateY(180deg) translateZ(28px);
+}
+.mini-3d-face-right {
+  transform: rotateY(90deg) translateZ(28px);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.mini-3d-face-left {
+  transform: rotateY(-90deg) translateZ(28px);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.mini-3d-face-top {
+  transform: rotateX(90deg) translateZ(28px);
+  background: rgba(16, 185, 129, 0.085);
+}
+.mini-3d-face-bottom {
+  transform: rotateX(-90deg) translateZ(28px);
+}
+
+.mini-3d-core-prism {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  margin-left: -8px;
+  border: 1px solid rgba(110, 231, 183, 0.85);
+  background: rgba(16, 185, 129, 0.24);
+  transform: rotate(45deg);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.55);
+}
+
+@keyframes miniCubeSpin {
+  0% {
+    transform: rotateX(-24deg) rotateY(0deg) rotateZ(0deg);
+  }
+  50% {
+    transform: rotateX(-18deg) rotateY(180deg) rotateZ(4deg);
+  }
+  100% {
+    transform: rotateX(-24deg) rotateY(360deg) rotateZ(0deg);
+  }
+}
+
+/* Isometric 3D Radar Sweep & Periodic Ping (#metodologi — ~9s cadence) */
+@keyframes miniRadarSweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes miniRadarPing {
+  0%,
+  12% {
+    transform: scale(0.7);
+    opacity: 0;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+  18% {
+    transform: scale(1.25);
+    opacity: 0.95;
+    box-shadow: 0 0 0 10px rgba(16, 185, 129, 0.35);
+  }
+  30% {
+    transform: scale(1);
+    opacity: 0.25;
+    box-shadow: 0 0 0 18px rgba(16, 185, 129, 0);
+  }
+  38%,
+  100% {
+    transform: scale(0.7);
+    opacity: 0;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+.mini-3d-radar-sweep {
+  animation: miniRadarSweep 9s linear infinite;
+}
+
+.mini-3d-radar-ping {
+  animation: miniRadarPing 9s ease-out infinite;
 }
 
 /* Editorial clip-path + vertical glide reveal (GPU-accelerated) */
@@ -397,7 +650,7 @@ body {
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Respect Lite Mode (pauses ambient loops, 3D spins, and sweep effects) */
+/* Respect Lite Mode (pauses ambient loops, 3D spins, flybys, and card-swap animations) */
 [data-lite-mode="true"] .animate-live-breath,
 [data-lite-mode="true"] .animate-route-stream,
 [data-lite-mode="true"] .animate-route-stream-slow,
@@ -410,16 +663,31 @@ body {
 [data-lite-mode="true"] .mini-3d-gyro-inner,
 [data-lite-mode="true"] .mini-3d-octahedron,
 [data-lite-mode="true"] .mini-3d-orbit-spin,
+[data-lite-mode="true"] .mini-3d-pin-float,
+[data-lite-mode="true"] .mini-3d-pin-float-alt,
+[data-lite-mode="true"] .mini-3d-pin-ring,
+[data-lite-mode="true"] .mini-3d-cube,
+[data-lite-mode="true"] .mini-3d-radar-sweep,
+[data-lite-mode="true"] .mini-3d-radar-ping,
+[data-lite-mode="true"] .hero-krl-pass,
+[data-lite-mode="true"] .hero-drone-pass,
 [data-lite-mode="true"] .pipeline-flow-line,
 [data-lite-mode="true"] .pipeline-flow-line-reverse,
-[data-lite-mode="true"] .section-rule-pulse {
+[data-lite-mode="true"] .section-card-deck[data-swap="entering-up"],
+[data-lite-mode="true"] .section-card-deck[data-swap="entering-down"] {
   animation: none !important;
 }
 
-[data-lite-mode="true"] .section-rule-line {
-  transform: scaleX(1) !important;
-  opacity: 1 !important;
+[data-lite-mode="true"] .section-card-deck,
+[data-lite-mode="true"] .ornament-reveal {
   transition: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+[data-lite-mode="true"] .section-card-deck[data-swap="receding"] {
+  transform: none !important;
+  opacity: 1 !important;
 }
 
 /* Respect prefers-reduced-motion */
@@ -439,15 +707,25 @@ body {
   .mini-3d-gyro-inner,
   .mini-3d-octahedron,
   .mini-3d-orbit-spin,
+  .mini-3d-pin-float,
+  .mini-3d-pin-float-alt,
+  .mini-3d-pin-ring,
+  .mini-3d-cube,
+  .mini-3d-radar-sweep,
+  .mini-3d-radar-ping,
+  .hero-krl-pass,
+  .hero-drone-pass,
   .pipeline-flow-line,
   .pipeline-flow-line-reverse,
-  .section-rule-pulse {
+  .section-card-deck[data-swap="entering-up"],
+  .section-card-deck[data-swap="entering-down"] {
     animation: none !important;
   }
-  .section-rule-line {
-    transform: scaleX(1) !important;
-    opacity: 1 !important;
+  .section-card-deck,
+  .ornament-reveal {
     transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
   .reveal-hidden,
   .reveal-visible {
