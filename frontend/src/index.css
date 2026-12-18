@@ -691,6 +691,84 @@ body {
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Feature Importance SVG Horizontal Bar Transition */
+.fi-bar-grow {
+  transform-origin: left center;
+  transition:
+    width 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms ease;
+}
+
+/* Expanding Route Radar / Telemetry Ring Reveal (Fresh Analysis Only) */
+@keyframes radarRingExpand {
+  0% {
+    transform: scale(0.62);
+    opacity: 0.25;
+  }
+  58% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.16);
+    opacity: 0.92;
+  }
+}
+
+@keyframes radarGlowPulse {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.12;
+  }
+  55% {
+    transform: scale(1.14);
+    opacity: 0.42;
+  }
+  100% {
+    transform: scale(1.24);
+    opacity: 0.08;
+  }
+}
+
+@keyframes radarSweepSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes analysisResultsEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.analysis-radar-expand {
+  animation: radarRingExpand 880ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.analysis-radar-glow {
+  animation: radarGlowPulse 880ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.analysis-radar-sweep {
+  transform-origin: 60px 60px;
+  animation: radarSweepSpin 1.35s linear infinite;
+}
+
+.analysis-results-enter {
+  animation: analysisResultsEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 /* Respect Lite Mode (pauses ambient loops, 3D spins, flybys, and card-swap animations) */
 [data-lite-mode="true"] .animate-live-breath,
 [data-lite-mode="true"] .animate-route-stream,
@@ -715,7 +793,11 @@ body {
 [data-lite-mode="true"] .pipeline-flow-line,
 [data-lite-mode="true"] .pipeline-flow-line-reverse,
 [data-lite-mode="true"] .page-deck-card[data-deck-role="entering"],
-[data-lite-mode="true"] .page-deck-card[data-deck-role="leaving"] {
+[data-lite-mode="true"] .page-deck-card[data-deck-role="leaving"],
+[data-lite-mode="true"] .analysis-radar-expand,
+[data-lite-mode="true"] .analysis-radar-glow,
+[data-lite-mode="true"] .analysis-radar-sweep,
+[data-lite-mode="true"] .analysis-results-enter {
   animation: none !important;
 }
 
@@ -753,7 +835,11 @@ body {
   .pipeline-flow-line,
   .pipeline-flow-line-reverse,
   .page-deck-card[data-deck-role="entering"],
-  .page-deck-card[data-deck-role="leaving"] {
+  .page-deck-card[data-deck-role="leaving"],
+  .analysis-radar-expand,
+  .analysis-radar-glow,
+  .analysis-radar-sweep,
+  .analysis-results-enter {
     animation: none !important;
   }
   .ornament-reveal {

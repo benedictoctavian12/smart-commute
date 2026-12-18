@@ -14,7 +14,7 @@ function resolveValidPct(value, fallback) {
 }
 
 export default function Methodology() {
-  const [isOpen, setIsOpen] = useState(false)
+  const [isOpen, setIsOpen] = useState(true)
   const [sharedMlStatus, setSharedMlStatus] = useState(null)
 
   const teaserModels = useMemo(() => {
@@ -119,10 +119,10 @@ export default function Methodology() {
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm sm:text-base font-semibold text-zinc-100 tracking-tight">
-                    Cara Kerja Sistem &amp; Evaluasi Model (Teknis)
+                    Visualisasi Evaluasi Model &amp; Arsitektur Probabilitas
                   </h3>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    Ringkasan performa 3 model ML aktif, pipeline inferensi, retrain langsung, serta probabilitas Markov &amp; HMM.
+                    Grafik gauge metrik 3 model ML, feature importance, alur pipeline, serta diagram Markov &amp; HMM.
                   </p>
                 </div>
               </div>

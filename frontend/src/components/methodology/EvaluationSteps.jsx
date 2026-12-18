@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
-import { fetchMlStatus, triggerMlRetrain } from '../../api/commuteApi'
+import { BarChart3 } from 'lucide-react'
+import { fetchMlStatus } from '../../api/commuteApi'
 import { ClassifierModelCard, JointLikelihoodCard, RegressorModelCard } from './evaluation'
 import { formatFixedMetric, formatSafeInt, toSafeNumber } from './evaluation/formatters'
 
 export default function EvaluationSteps({ onStatusLoaded, hideSummaryKpis = false }) {
   const [mlStatus, setMlStatus] = useState(null)
   const [loadingStatus, setLoadingStatus] = useState(true)
-  const [retraining, setRetraining] = useState(false)
   const [errorMsg, setErrorMsg] = useState(null)
   const isMountedRef = useRef(true)
 
@@ -57,26 +56,6 @@ export default function EvaluationSteps({ onStatusLoaded, hideSummaryKpis = fals
     }
   }, [onStatusLoaded])
 
-  const handleRetrain = async () => {
-    if (retraining) return
-    setRetraining(true)
-    setErrorMsg(null)
-    try {
-      const data = await triggerMlRetrain()
-      if (!isMountedRef.current) return
-      setMlStatus(data)
-      if (onStatusLoaded) onStatusLoaded(data)
-    } catch (err) {
-      if (isMountedRef.current) {
-        setErrorMsg(err.message || 'Multi-model retraining failed.')
-      }
-    } finally {
-      if (isMountedRef.current) {
-        setRetraining(false)
-      }
-    }
-  }
-
   const congestionModel = mlStatus?.models?.congestion || mlStatus?.congestion_model || mlStatus
   const aqModel = mlStatus?.models?.air_quality || mlStatus?.air_quality_model
   const delayModel = mlStatus?.models?.delay_risk || mlStatus?.delay_risk_model
@@ -107,37 +86,26 @@ export default function EvaluationSteps({ onStatusLoaded, hideSummaryKpis = fals
   return (
     <div className="space-y-5">
       <div className="rounded-xl bg-[#13161b] border border-white/10 overflow-hidden divide-y divide-white/10">
-        {/* Header & Retrain Trigger */}
-        <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
-              <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
-                <span className="relative flex h-1.5 w-1.5 shrink-0">
-                  <span className="animate-live-breath absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-400" />
-                </span>
-                3 Model Aktif
-              </span>
-              <span className="text-zinc-600">&bull;</span>
-              <span>Auto-sync tiap {mlStatus?.schedule_interval_hours || 24} jam</span>
+        {/* Visual Evaluation Header (Retrain trigger lives on Map / Simulator page) */}
+        <div className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shrink-0">
+              <BarChart3 className="w-4 h-4" />
             </div>
-            <h4 className="text-base font-semibold text-zinc-100 tracking-tight">
-              Pelatihan Paralel &amp; Evaluasi Langsung
-            </h4>
-            <p className="text-xs text-zinc-400">
-              Ensemble: Congestion RF Regressor + Air Quality PM2.5 GBR + Delay Risk Classifier
-            </p>
+            <div className="min-w-0">
+              <h4 className="text-sm sm:text-base font-semibold text-zinc-100 tracking-tight">
+                Grafik Evaluasi 3 Model Ensemble
+              </h4>
+              <p className="text-[11px] font-mono text-zinc-400 truncate">
+                Radial Gauge &bull; MAE/RMSE &bull; Feature Importance
+              </p>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleRetrain}
-            disabled={retraining}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:bg-emerald-500/40 text-[#0e1013] font-semibold text-xs transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap self-start sm:self-center"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${retraining ? 'animate-spin' : ''}`} />
-            <span>{retraining ? 'Melatih Ulang 3 Model...' : 'Retrain All Models Now'}</span>
-          </button>
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/[0.03] border border-white/10 text-[11px] font-mono text-zinc-400 self-start sm:self-center shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            <span>Auto-sync {mlStatus?.schedule_interval_hours || 24}j</span>
+          </div>
         </div>
 
         {errorMsg && (
@@ -156,12 +124,11 @@ export default function EvaluationSteps({ onStatusLoaded, hideSummaryKpis = fals
         {loadingStatus && !mlStatus ? (
           <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-4 animate-pulse">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="h-24 rounded-lg bg-white/[0.04]" />
+              <div key={n} className="h-28 rounded-lg bg-white/[0.04]" />
             ))}
           </div>
         ) : (
           <>
-            {/* Unified 3-Column KPI Strip (optional when rendered inside Methodology teaser drawer) */}
             {!hideSummaryKpis && (
               <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/10">
                 {kpis.map((kpi) => {
@@ -189,23 +156,23 @@ export default function EvaluationSteps({ onStatusLoaded, hideSummaryKpis = fals
               </div>
             )}
 
-            {/* Detailed Model Evaluations */}
+            {/* Visual Model Evaluation Charts */}
             <div className="p-4 sm:p-5 space-y-4 bg-[#0e1013]/50">
               <RegressorModelCard
                 title="Congestion RF Regressor"
-                badgeText="MODEL #1 • TRAFFIC MULTIPLIER"
+                badgeText="MODEL #1 • TRAFFIC"
                 modelData={congestionModel}
                 unitLabel="x"
               />
               <RegressorModelCard
                 title="Air Quality PM2.5 Regressor"
-                badgeText="MODEL #2 • OPEN-METEO AQ"
+                badgeText="MODEL #2 • PM2.5"
                 modelData={aqModel}
                 unitLabel="µg/m³"
               />
               <ClassifierModelCard
                 title="Delay Risk Classifier"
-                badgeText="MODEL #3 • LATE PROBABILITY"
+                badgeText="MODEL #3 • DELAY"
                 modelData={delayModel}
               />
             </div>

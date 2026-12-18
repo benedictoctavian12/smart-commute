@@ -1,6 +1,18 @@
-import { useState, useEffect, useRef } from 'react'
+import { useCallback, useState, useEffect, useRef } from 'react'
 import { geocodeSearch, reverseGeocode } from '../api/geocodingApi'
 import { getRoutePreviewApi, analyzeRouteApi } from '../api/commuteApi'
+
+const REVEAL_EXPAND_DURATION_MS = 880
+
+function isReducedMotionActive() {
+  if (typeof window === 'undefined') return false
+  const prefersReduced = Boolean(
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+  const liteAttr =
+    typeof document !== 'undefined' && document.documentElement?.dataset?.liteMode === 'true'
+  return prefersReduced || liteAttr
+}
 
 export function useCommuteSimulator() {
   // Koordinat & input teks
@@ -16,12 +28,17 @@ export function useCommuteSimulator() {
   const geocodeSeqRef = useRef({ origin: 0, destination: 0 })
   const analyzeSeqRef = useRef(0)
   const skipNextPreviewEffectRef = useRef(false)
+  const revealTimerRef = useRef(null)
   const isMountedRef = useRef(true)
 
   useEffect(() => {
     isMountedRef.current = true
     return () => {
       isMountedRef.current = false
+      if (revealTimerRef.current) {
+        clearTimeout(revealTimerRef.current)
+        revealTimerRef.current = null
+      }
     }
   }, [])
 
@@ -41,6 +58,13 @@ export function useCommuteSimulator() {
   const [results, setResults] = useState(null)
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState(null)
+  // State animasi reveal & auto-scroll khusus aksi "Analisis Rute" baru
+  const [revealPhase, setRevealPhase] = useState('idle') // 'idle' | 'loading' | 'expanding' | 'revealed'
+  const [pendingScrollToken, setPendingScrollToken] = useState(0)
+
+  const consumePendingScroll = useCallback(() => {
+    setPendingScrollToken(0)
+  }, [])
 
   // Ambil rute otomatis tiap kali asal, tujuan, atau moda berubah
   useEffect(() => {
@@ -184,8 +208,13 @@ export function useCommuteSimulator() {
 
   const handleAnalyze = async () => {
     const seq = ++analyzeSeqRef.current
+    if (revealTimerRef.current) {
+      clearTimeout(revealTimerRef.current)
+      revealTimerRef.current = null
+    }
     setLoading(true)
     setErrorMsg(null)
+    setRevealPhase('loading')
     try {
       const activeRoute =
         routesPreview.find((r) => r.id === selectedRouteId) ||
@@ -209,10 +238,25 @@ export function useCommuteSimulator() {
         if (data.routes_preview && data.routes_preview.length > 0) {
           setRoutesPreview(data.routes_preview)
         }
+
+        if (isReducedMotionActive()) {
+          setRevealPhase('idle')
+          setPendingScrollToken(seq)
+        } else {
+          setRevealPhase('expanding')
+          revealTimerRef.current = setTimeout(() => {
+            if (isMountedRef.current && analyzeSeqRef.current === seq) {
+              setRevealPhase('revealed')
+              setPendingScrollToken(seq)
+              revealTimerRef.current = null
+            }
+          }, REVEAL_EXPAND_DURATION_MS)
+        }
       }
     } catch (err) {
       console.error('Gagal eksekusi analisis:', err)
       if (isMountedRef.current && analyzeSeqRef.current === seq) {
+        setRevealPhase('idle')
         setErrorMsg(err.message || 'Gagal menghubungkan ke backend analisis.')
       }
     } finally {
@@ -225,12 +269,18 @@ export function useCommuteSimulator() {
   /**
    * Memuat ulang parameter rute dari Nota Perjalanan ke peta & simulator,
    * langsung menampilkan snapshot tersimpan (bila ada), lalu menyegarkan rute
-   * dan hasil analisis secara otomatis di latar belakang.
+   * dan hasil analisis secara otomatis di latar belakang (tanpa membajak scroll).
    */
   const handleLoadTripNote = async (note) => {
     if (!note) return
 
     const seq = ++analyzeSeqRef.current
+    if (revealTimerRef.current) {
+      clearTimeout(revealTimerRef.current)
+      revealTimerRef.current = null
+    }
+    setRevealPhase('idle')
+    setPendingScrollToken(0)
     setErrorMsg(null)
     setPickingTarget(null)
     geocodeSeqRef.current.origin += 1
@@ -387,6 +437,9 @@ export function useCommuteSimulator() {
     results,
     loading,
     errorMsg,
+    revealPhase,
+    pendingScrollToken,
+    consumePendingScroll,
     handleSearchOrigin,
     handleSearchDest,
     handlePickOrigin,
