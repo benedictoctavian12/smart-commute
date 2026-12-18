@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Clock, CloudSun, Gauge, Lightbulb, Route } from 'lucide-react'
 import { fetchMlStatus } from '../../api/commuteApi'
 import ScrollReveal from '../three/ScrollReveal'
-import TiltCard3D from '../three/TiltCard3D'
 
 export default function TelemetryBanner({ summary }) {
   const [mlStatus, setMlStatus] = useState(null)
@@ -31,13 +30,8 @@ export default function TelemetryBanner({ summary }) {
   return (
     <ScrollReveal className="space-y-4">
       {/* ML Engine Live Telemetry Indicator */}
-      <TiltCard3D
-        maxTilt={3}
-        scaleOnHover={1.003}
-        glowColor="rgba(52, 211, 153, 0.16)"
-        className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-slate-950/90 border border-slate-800/90 text-xs font-mono shadow-lg"
-      >
-        <div className="flex items-center gap-2 text-emerald-400" style={{ transform: 'translateZ(10px)' }}>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-slate-950/90 border border-slate-800/90 hover:border-emerald-500/35 text-xs font-mono shadow-lg transition-all duration-200">
+        <div className="flex items-center gap-2 text-emerald-400">
           <span className="relative flex h-2.5 w-2.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
@@ -47,7 +41,7 @@ export default function TelemetryBanner({ summary }) {
           </span>
         </div>
         {mlTelemetry && (
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300" style={{ transform: 'translateZ(12px)' }}>
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
             <span className="px-2 py-0.5 rounded-md bg-slate-900/90 border border-slate-800">
               Multiplier:{' '}
               <strong className="text-sky-400">{Number(mlTelemetry.congestion_multiplier).toFixed(2)}x</strong>
@@ -58,67 +52,57 @@ export default function TelemetryBanner({ summary }) {
             </span>
           </div>
         )}
-      </TiltCard3D>
+      </div>
 
-      {/* 4 Glassmorphic 3D Depth Telemetry Cards */}
+      {/* 4 Clean Elevated Telemetry Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <TiltCard3D
-          maxTilt={7}
-          glowColor="rgba(56, 189, 248, 0.22)"
-          className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 shadow-xl"
-        >
-          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold" style={{ transform: 'translateZ(10px)' }}>
+        <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 hover:border-sky-500/40 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-sky-500/10 shadow-md transition-all duration-200">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
             <span>Jarak Rute (OSRM)</span>
             <Route className="w-4 h-4 text-sky-400" />
           </div>
-          <p className="text-2xl font-black text-white mt-2 font-mono" style={{ transform: 'translateZ(22px)' }}>
+          <p className="text-2xl font-black text-white mt-2 font-mono">
             {summary.distance_km} <span className="text-sm font-normal text-slate-400">km</span>
           </p>
-          <p className="text-[11px] text-sky-300/80 font-mono mt-1" style={{ transform: 'translateZ(10px)' }}>
+          <p className="text-[11px] text-sky-300/80 font-mono mt-1">
             Spasial Koridor Terukur
           </p>
-        </TiltCard3D>
+        </div>
 
-        <TiltCard3D
-          maxTilt={7}
-          glowColor="rgba(129, 140, 248, 0.22)"
-          className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 shadow-xl"
-        >
-          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold" style={{ transform: 'translateZ(10px)' }}>
+        <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 hover:border-indigo-500/40 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/10 shadow-md transition-all duration-200">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
             <span>Keberangkatan</span>
             <Clock className="w-4 h-4 text-indigo-400" />
           </div>
-          <p className="text-2xl font-black text-sky-300 mt-2 font-mono" style={{ transform: 'translateZ(22px)' }}>
+          <p className="text-2xl font-black text-sky-300 mt-2 font-mono">
             {summary.planned_departure}
           </p>
-          <span className="inline-block text-[11px] text-slate-400 mt-1" style={{ transform: 'translateZ(10px)' }}>
+          <span className="inline-block text-[11px] text-slate-400 mt-1">
             {summary.day_status}
           </span>
-        </TiltCard3D>
+        </div>
 
-        <TiltCard3D
-          maxTilt={7}
-          glowColor="rgba(251, 191, 36, 0.22)"
-          className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 shadow-xl"
-        >
-          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold" style={{ transform: 'translateZ(10px)' }}>
+        <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 hover:border-amber-500/40 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-amber-500/10 shadow-md transition-all duration-200">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
             <span>Cuaca Satelit Live</span>
             <CloudSun className="w-4 h-4 text-amber-400" />
           </div>
-          <p className="text-lg font-extrabold text-amber-300 mt-2 leading-snug" style={{ transform: 'translateZ(22px)' }}>
+          <p className="text-lg font-extrabold text-amber-300 mt-2 leading-snug">
             {summary.weather_live.condition}
           </p>
-          <p className="text-xs font-mono text-slate-300 mt-1" style={{ transform: 'translateZ(10px)' }}>
+          <p className="text-xs font-mono text-slate-300 mt-1">
             Suhu {summary.weather_live.temp}°C • Open-Meteo
           </p>
-        </TiltCard3D>
+        </div>
 
-        <TiltCard3D
-          maxTilt={7}
-          glowColor={isMacet ? 'rgba(251, 113, 133, 0.24)' : 'rgba(52, 211, 153, 0.24)'}
-          className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 shadow-xl"
+        <div
+          className={`p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 hover:-translate-y-0.5 hover:shadow-lg shadow-md transition-all duration-200 ${
+            isMacet
+              ? 'hover:border-rose-500/45 hover:shadow-rose-500/10'
+              : 'hover:border-emerald-500/45 hover:shadow-emerald-500/10'
+          }`}
         >
-          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold" style={{ transform: 'translateZ(10px)' }}>
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
             <span>Kondisi Koridor</span>
             <Gauge className={`w-4 h-4 ${isMacet ? 'text-rose-400' : 'text-emerald-400'}`} />
           </div>
@@ -126,7 +110,6 @@ export default function TelemetryBanner({ summary }) {
             className={`text-sm md:text-base font-extrabold mt-2 leading-snug ${
               isMacet ? 'text-rose-300' : 'text-emerald-300'
             }`}
-            style={{ transform: 'translateZ(20px)' }}
           >
             {summary.traffic_factor_desc}
           </p>
@@ -134,23 +117,17 @@ export default function TelemetryBanner({ summary }) {
             className={`inline-flex items-center gap-1.5 text-[10px] font-mono mt-1.5 ${
               isMacet ? 'text-rose-400' : 'text-emerald-400'
             }`}
-            style={{ transform: 'translateZ(10px)' }}
           >
             <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${isMacet ? 'bg-rose-400' : 'bg-emerald-400'}`} />
             {summary.traffic_status}
           </span>
-        </TiltCard3D>
+        </div>
       </div>
 
-      {/* Box Rekomendasi Cerdas (3D Depth Banner) */}
+      {/* Box Rekomendasi Waktu Keberangkatan Pintar (Clean Subtle Hover) */}
       {summary.optimal_window && (
-        <TiltCard3D
-          maxTilt={4}
-          scaleOnHover={1.005}
-          glowColor="rgba(56, 189, 248, 0.2)"
-          className="bg-gradient-to-r from-sky-950/75 via-slate-900 to-slate-950 border border-sky-500/35 rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shadow-xl"
-        >
-          <div className="flex items-start gap-3" style={{ transform: 'translateZ(14px)' }}>
+        <div className="bg-gradient-to-r from-sky-950/75 via-slate-900 to-slate-950 border border-sky-500/35 hover:border-sky-400/60 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-sky-500/15 rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shadow-md transition-all duration-200">
+          <div className="flex items-start gap-3">
             <div className="p-2.5 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-300 shrink-0">
               <Lightbulb className="w-5 h-5" />
             </div>
@@ -160,14 +137,11 @@ export default function TelemetryBanner({ summary }) {
             </div>
           </div>
           {summary.optimal_window.saved_minutes > 0 && (
-            <span
-              className="px-3.5 py-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 rounded-xl text-xs font-bold font-mono whitespace-nowrap shadow-lg shadow-emerald-500/10"
-              style={{ transform: 'translateZ(20px)' }}
-            >
+            <span className="px-3.5 py-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 rounded-xl text-xs font-bold font-mono whitespace-nowrap shadow-sm">
               Hemat ~{summary.optimal_window.saved_minutes} Menit
             </span>
           )}
-        </TiltCard3D>
+        </div>
       )}
     </ScrollReveal>
   )

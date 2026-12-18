@@ -137,14 +137,39 @@ export default function App() {
 
           {/* SECTION 02: SIMULASI RUTE & TRADE-OFF (Command Center Theme) */}
           <section id="simulasi" className="snap-section theme-simulasi scroll-mt-16 relative py-10 sm:py-14 overflow-x-clip">
+            {/* GPU-friendly breathing ambient glows */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -top-10 right-0 w-[440px] h-[280px] bg-teal-500/10 blur-[130px] rounded-full"
+              className="pointer-events-none absolute -top-10 right-0 w-[460px] h-[290px] bg-teal-500/12 blur-[120px] rounded-full animate-ambient-breath"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-10 -left-16 w-[420px] h-[260px] bg-sky-500/10 blur-[130px] rounded-full"
+              className="pointer-events-none absolute bottom-10 -left-16 w-[440px] h-[270px] bg-sky-500/12 blur-[120px] rounded-full animate-ambient-breath-alt"
             />
+            {/* Lightweight animated SVG route contour overlay */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 1200 420"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-x-0 top-12 w-full h-[360px] opacity-35"
+            >
+              <path
+                d="M -40 310 C 210 210, 420 350, 680 220 S 1020 110, 1240 165"
+                fill="none"
+                stroke="#34d399"
+                strokeWidth="1.6"
+                strokeDasharray="10 14"
+                className="animate-route-flow"
+              />
+              <path
+                d="M -40 150 C 250 100, 480 230, 760 150 S 1060 220, 1240 90"
+                fill="none"
+                stroke="#38bdf8"
+                strokeWidth="1.4"
+                strokeDasharray="8 16"
+                className="animate-route-flow"
+              />
+            </svg>
             <div className="relative z-10">
               <Simulator {...simulator} />
             </div>
@@ -159,10 +184,39 @@ export default function App() {
 
           {/* SECTION 03: METODOLOGI AI (AI Lab Theme) */}
           <section id="metodologi" className="snap-section theme-metodologi scroll-mt-16 relative py-10 sm:py-14 overflow-x-clip">
+            {/* Slow drifting ambient glows */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-20 left-1/2 -translate-x-1/2 w-[560px] h-[300px] bg-indigo-500/12 blur-[140px] rounded-full"
+              className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 w-[580px] h-[310px] bg-indigo-500/14 blur-[135px] rounded-full animate-ambient-breath"
             />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-12 right-6 w-[400px] h-[260px] bg-violet-500/12 blur-[130px] rounded-full animate-ambient-breath-alt"
+            />
+            {/* Lightweight animated SVG circuit pulse overlay */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 1200 360"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-x-0 top-10 w-full h-[320px] opacity-35"
+            >
+              <path
+                d="M 0 90 H 240 L 310 150 H 620 L 690 90 H 980 L 1040 140 H 1200"
+                fill="none"
+                stroke="#818cf8"
+                strokeWidth="1.5"
+                strokeDasharray="12 18"
+                className="animate-circuit-flow"
+              />
+              <path
+                d="M 0 260 H 190 L 260 200 H 540 L 610 260 H 910 L 970 210 H 1200"
+                fill="none"
+                stroke="#a855f7"
+                strokeWidth="1.4"
+                strokeDasharray="10 20"
+                className="animate-circuit-flow"
+              />
+            </svg>
             <div className="relative z-10">
               <Methodology />
             </div>

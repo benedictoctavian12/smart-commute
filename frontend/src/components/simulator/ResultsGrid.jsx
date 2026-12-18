@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { BarChart3, Bike, Car, Crown, RotateCw, TrainFront, Wind } from 'lucide-react'
 import ScrollReveal from '../three/ScrollReveal'
-import TiltCard3D from '../three/TiltCard3D'
 import TradeOffStage3D from '../three/TradeOffStage3D'
 import {
   MODE_META,
@@ -70,7 +69,7 @@ export default function ResultsGrid({ results }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
         <div>
           <span className="text-[11px] font-mono uppercase tracking-widest text-sky-400 font-bold">
-            Analisis Multi-Kriteria &bull; Trade-Off 3D
+            Analisis Multi-Kriteria &bull; Trade-Off
           </span>
           <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight mt-0.5">
             Perbandingan KRL, Sepeda Motor &amp; Mobil Pribadi
@@ -78,7 +77,7 @@ export default function ResultsGrid({ results }) {
         </div>
 
         {winnerOption && (
-          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 text-xs text-emerald-300 shadow-lg shadow-emerald-500/10">
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 text-xs text-emerald-300 shadow-md shadow-emerald-500/10">
             <Crown className="w-4 h-4 text-amber-300 shrink-0" />
             <span>
               Rekomendasi DSS: <strong className="text-white">{winnerOption.mode}</strong>{' '}
@@ -100,15 +99,10 @@ export default function ResultsGrid({ results }) {
         onResetFocus={() => setLockedMode(null)}
       />
 
-      {/* Layered 3D Trade-Off Comparison Bars */}
+      {/* Matriks Perbandingan Trade-Off (Clean Subtle Hover, tanpa tilt miring) */}
       <ScrollReveal>
-        <TiltCard3D
-          maxTilt={3}
-          scaleOnHover={1.004}
-          glowColor="rgba(56, 189, 248, 0.16)"
-          className="p-5 rounded-3xl bg-slate-950/95 border border-slate-800/90 shadow-xl space-y-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2" style={{ transform: 'translateZ(12px)' }}>
+        <div className="p-5 rounded-3xl bg-slate-950/95 border border-slate-800/90 hover:border-sky-500/35 hover:shadow-xl hover:shadow-sky-500/5 shadow-lg space-y-4 transition-all duration-200">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-sky-400" />
               <h3 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
@@ -116,11 +110,11 @@ export default function ResultsGrid({ results }) {
               </h3>
             </div>
             <span className="text-[11px] font-mono text-slate-400">
-              Hover baris untuk fokus kamera 3D
+              Hover atau klik baris untuk sorot moda
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5" style={{ transform: 'translateZ(16px)' }}>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {[
               {
                 title: 'Waktu Tempuh',
@@ -175,7 +169,7 @@ export default function ResultsGrid({ results }) {
             ].map((group) => (
               <div
                 key={group.title}
-                className="p-3.5 rounded-2xl bg-slate-900/75 border border-slate-800/80 space-y-2.5"
+                className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 hover:border-slate-700/90 space-y-2.5 transition-colors duration-200"
               >
                 <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-300">
                   {group.title}
@@ -189,8 +183,8 @@ export default function ResultsGrid({ results }) {
                         onMouseEnter={() => setHoveredMode(row.key)}
                         onMouseLeave={() => setHoveredMode(null)}
                         onClick={() => setLockedMode((prev) => (prev === row.key ? null : row.key))}
-                        className={`p-1.5 rounded-lg transition cursor-pointer ${
-                          isActive ? 'bg-slate-800/90 ring-1 ring-sky-400/40' : 'hover:bg-slate-800/40'
+                        className={`p-1.5 rounded-lg transition-all duration-150 cursor-pointer ${
+                          isActive ? 'bg-slate-800/90 ring-1 ring-sky-400/40' : 'hover:bg-slate-800/50'
                         }`}
                       >
                         <div className="flex items-center justify-between text-[11px] font-mono mb-1">
@@ -214,10 +208,10 @@ export default function ResultsGrid({ results }) {
               </div>
             ))}
           </div>
-        </TiltCard3D>
+        </div>
       </ScrollReveal>
 
-      {/* 3 Kartu Perbandingan Moda dengan 3D Tilt & Perspective Flip */}
+      {/* 3 Kartu Perbandingan Moda (Clean Hover Elevation + Perspective Flip Detail) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {orderedResults.map((opt) => {
           const meta = MODE_META[opt.key] || MODE_META.car
@@ -240,50 +234,43 @@ export default function ResultsGrid({ results }) {
                 : `${Math.abs(timeDiff)} mnt lebih cepat`
 
           return (
-            <TiltCard3D
+            <div
               key={opt.key}
               onClick={() => setLockedMode((prev) => (prev === opt.key ? null : opt.key))}
               onMouseEnter={() => setHoveredMode(opt.key)}
               onMouseLeave={() => setHoveredMode(null)}
-              glowColor={isWinner ? 'rgba(16, 185, 129, 0.28)' : meta.glow}
-              maxTilt={7}
-              scaleOnHover={1.012}
-              className={`cursor-pointer rounded-3xl transition-opacity duration-200 ${
+              className={`cursor-pointer rounded-3xl transition-all duration-200 hover:-translate-y-0.5 ${
                 isDimmed ? 'opacity-70' : 'opacity-100'
               }`}
             >
               <div className="perspective-1200 w-full h-full min-h-[370px]">
                 <div
-                  className={`relative w-full h-full min-h-[370px] preserve-3d transition-transform duration-700 ${
+                  className={`relative w-full h-full min-h-[370px] preserve-3d transition-transform duration-500 ${
                     isFlipped ? 'rotate-y-180' : ''
                   }`}
                 >
                   {/* FRONT FACE */}
                   <div
-                    className={`backface-hidden relative h-full rounded-3xl p-5 flex flex-col justify-between border shadow-2xl overflow-hidden ${
+                    className={`backface-hidden relative h-full rounded-3xl p-5 flex flex-col justify-between border shadow-xl transition-all duration-200 overflow-hidden ${
                       isWinner
-                        ? 'bg-gradient-to-b from-emerald-950/70 via-slate-900 to-slate-950 border-emerald-400/55 shadow-emerald-500/15'
+                        ? 'bg-gradient-to-b from-emerald-950/65 via-slate-900 to-slate-950 border-emerald-400/50 hover:border-emerald-400/75 hover:shadow-emerald-500/15'
                         : isFocused || isSelected
-                          ? 'bg-slate-900/95 border-sky-400/50 shadow-sky-500/10'
-                          : 'bg-slate-900/90 border-slate-800/90'
+                          ? 'bg-slate-900/95 border-sky-400/55 shadow-sky-500/10'
+                          : 'bg-slate-900/90 border-slate-800/90 hover:border-sky-500/40 hover:shadow-sky-500/10'
                     }`}
                   >
-                    {/* Subtle spotlight glow on winner */}
                     {isWinner && (
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-36 bg-emerald-400/18 blur-3xl rounded-full"
+                        className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-36 bg-emerald-400/14 blur-3xl rounded-full"
                       />
                     )}
 
                     <div className="relative z-10 space-y-4">
-                      {/* Header Badges + Floating 3D Icon */}
+                      {/* Header Badges + Icon */}
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-3">
-                          <div
-                            className={`p-3 rounded-2xl border shadow-lg transition-transform duration-300 ${meta.badge}`}
-                            style={{ transform: 'translateZ(26px)' }}
-                          >
+                          <div className={`p-3 rounded-2xl border shadow-md ${meta.badge}`}>
                             <ModeBadgeIcon modeKey={opt.key} className="w-6 h-6" />
                           </div>
                           <div>
@@ -296,7 +283,7 @@ export default function ResultsGrid({ results }) {
 
                         <div className="flex flex-col items-end gap-1">
                           {isWinner && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-mono text-[10px] font-bold animate-float-slow">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-mono text-[10px] font-bold">
                               <Crown className="w-3 h-3 text-amber-300" /> WINNER
                             </span>
                           )}
@@ -309,7 +296,7 @@ export default function ResultsGrid({ results }) {
                       </div>
 
                       {/* Primary Hero Metric: Duration */}
-                      <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800/90 flex items-center justify-between">
+                      <div className="p-3.5 rounded-2xl bg-slate-950/85 border border-slate-800/90 flex items-center justify-between">
                         <div>
                           <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
                             Total Waktu Tempuh
@@ -337,7 +324,7 @@ export default function ResultsGrid({ results }) {
                           </p>
                         </div>
 
-                        <div className="p-2.5 rounded-xl border border-slate-800 bg-slate-950/75">
+                        <div className="p-2.5 rounded-xl border border-slate-800 bg-slate-950/80">
                           <p className="text-[10px] uppercase font-bold text-slate-400">CO₂</p>
                           <p className="text-sm font-extrabold text-amber-300 font-mono mt-1">
                             {opt.co2_grams > 1000
@@ -346,7 +333,7 @@ export default function ResultsGrid({ results }) {
                           </p>
                         </div>
 
-                        <div className="p-2.5 rounded-xl border border-slate-800 bg-slate-950/75">
+                        <div className="p-2.5 rounded-xl border border-slate-800 bg-slate-950/80">
                           <p className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1">
                             <Wind className="w-3 h-3 text-violet-400" /> PM2.5
                           </p>
@@ -368,14 +355,14 @@ export default function ResultsGrid({ results }) {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold border border-slate-700/80 transition cursor-pointer shrink-0"
                       >
                         <RotateCw className="w-3 h-3 text-sky-400" />
-                        Detail 3D
+                        Detail
                       </button>
                     </div>
                   </div>
 
-                  {/* BACK FACE (3D Flip Detail Breakdown) */}
+                  {/* BACK FACE (Flip Detail Breakdown) */}
                   <div
-                    className={`backface-hidden rotate-y-180 absolute inset-0 rounded-3xl p-5 flex flex-col justify-between border shadow-2xl overflow-hidden ${
+                    className={`backface-hidden rotate-y-180 absolute inset-0 rounded-3xl p-5 flex flex-col justify-between border shadow-xl overflow-hidden ${
                       isWinner
                         ? 'bg-slate-900 border-emerald-400/55'
                         : 'bg-slate-900 border-sky-400/45'
@@ -399,11 +386,11 @@ export default function ResultsGrid({ results }) {
                         )}
                       </div>
 
-                      <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 leading-relaxed">
+                      <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-800 text-xs text-slate-300 leading-relaxed">
                         {opt.detail}
                       </div>
 
-                      <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5 font-mono text-[11px]">
+                      <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1.5 font-mono text-[11px]">
                         <div className="flex justify-between text-slate-400">
                           <span>0.65 &times; P(Late)</span>
                           <span className="text-rose-300">{lateTerm}</span>
@@ -434,7 +421,7 @@ export default function ResultsGrid({ results }) {
                   </div>
                 </div>
               </div>
-            </TiltCard3D>
+            </div>
           )
         })}
       </div>

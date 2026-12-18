@@ -1,4 +1,4 @@
-import React from 'react'
+import { Compass, Gauge, Sparkles } from 'lucide-react'
 
 export default function ModeControls({
   selectedMode,
@@ -6,18 +6,20 @@ export default function ModeControls({
   driverSkill,
   setDriverSkill,
   onAnalyze,
-  loading
+  loading,
 }) {
   return (
-    <div className="space-y-3 pt-1">
-      <div className="grid grid-cols-2 gap-2">
+    <div className="space-y-3">
+      <div className="rounded-2xl bg-slate-950/90 border border-slate-800/90 p-3 grid grid-cols-2 gap-2">
         {/* Pilihan Moda */}
         <div className="space-y-1">
-          <label className="text-[10px] text-slate-400 font-medium">Moda Kendaraan</label>
+          <label className="text-[10px] font-mono text-slate-400 flex items-center gap-1">
+            <Compass className="w-3 h-3 text-sky-400" /> Moda Kendaraan
+          </label>
           <select
             value={selectedMode}
             onChange={(e) => setSelectedMode(e.target.value)}
-            className="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500"
+            className="w-full bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500 transition cursor-pointer"
           >
             <option value="motorcycle">🏍️ Sepeda Motor</option>
             <option value="car">🚗 Mobil Pribadi</option>
@@ -27,11 +29,13 @@ export default function ModeControls({
 
         {/* Gaya Nyetir */}
         <div className="space-y-1">
-          <label className="text-[10px] text-slate-400 font-medium">Gaya Nyetir</label>
+          <label className="text-[10px] font-mono text-slate-400 flex items-center gap-1">
+            <Gauge className="w-3 h-3 text-amber-400" /> Gaya Nyetir
+          </label>
           <select
             value={driverSkill}
             onChange={(e) => setDriverSkill(e.target.value)}
-            className="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500"
+            className="w-full bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500 transition cursor-pointer"
           >
             <option value="pro">⚡ Sat-set / Pro</option>
             <option value="normal">🚙 Normal / Rata-rata</option>
@@ -42,17 +46,21 @@ export default function ModeControls({
 
       {/* Tombol Eksekusi DSS */}
       <button
+        type="button"
         onClick={onAnalyze}
         disabled={loading}
-        className="w-full py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-sky-500/20 active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+        className="w-full py-2.5 bg-gradient-to-r from-sky-400 to-emerald-400 hover:brightness-110 text-slate-950 font-extrabold text-xs rounded-xl shadow-lg shadow-sky-500/20 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
       >
         {loading ? (
           <>
-            <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+            <span className="w-3.5 h-3.5 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
             Menghitung Simulasi...
           </>
         ) : (
-          'Analisis Keputusan Berangkat'
+          <>
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Analisis Keputusan Berangkat</span>
+          </>
         )}
       </button>
     </div>

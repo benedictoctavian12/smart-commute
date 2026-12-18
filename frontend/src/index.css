@@ -81,6 +81,7 @@ html, body, #root {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none'%3E%3Cpath d='M0 44 Q60 12 120 44 T240 44' stroke='%2310b981' stroke-opacity='0.14' stroke-width='1.1'/%3E%3Cpath d='M0 116 Q60 84 120 116 T240 116' stroke='%2314b8a6' stroke-opacity='0.13' stroke-width='1.1'/%3E%3Cpath d='M0 192 Q60 160 120 192 T240 192' stroke='%230ea5e9' stroke-opacity='0.11' stroke-width='1'/%3E%3Ccircle cx='120' cy='116' r='44' stroke='%2310b981' stroke-opacity='0.12' stroke-width='1'/%3E%3Ccircle cx='120' cy='116' r='78' stroke='%2314b8a6' stroke-opacity='0.09' stroke-width='1'/%3E%3Cpath d='M0 220 C56 170, 96 155, 148 118 S206 58, 240 28' stroke='%2338bdf8' stroke-opacity='0.18' stroke-width='1.4' stroke-dasharray='7 8'/%3E%3Ccircle cx='148' cy='118' r='3' fill='%2334d399' fill-opacity='0.32'/%3E%3Ccircle cx='62' cy='168' r='2.5' fill='%2338bdf8' fill-opacity='0.3'/%3E%3C/g%3E%3C/svg%3E"),
     linear-gradient(180deg, #020617 0%, #051b21 48%, #04131c 82%, #04091a 100%);
   background-size: 100% 100%, 100% 100%, 100% 100%, 240px 240px, 100% 100%;
+  animation: contourDrift 42s linear infinite;
 }
 
 .theme-metodologi {
@@ -93,6 +94,7 @@ html, body, #root {
     radial-gradient(rgba(148, 163, 184, 0.18) 1px, transparent 1px),
     linear-gradient(180deg, #04091a 0%, #0d0b29 45%, #120b2e 82%, #020617 100%);
   background-size: 100% 100%, 100% 100%, 100% 100%, 220px 220px, 24px 24px, 100% 100%;
+  animation: circuitPan 46s linear infinite;
 }
 
 /* Crosshair cursor saat memilih titik pin di peta */
@@ -112,6 +114,57 @@ html, body, #root {
 
 .pipeline-flow-line-reverse {
   animation: pipelineFlowDash 2.6s linear infinite reverse;
+}
+
+@keyframes contourDrift {
+  0% {
+    background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
+  }
+  100% {
+    background-position: 0 0, 0 0, 0 0, 240px 120px, 0 0;
+  }
+}
+
+@keyframes circuitPan {
+  0% {
+    background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0;
+  }
+  100% {
+    background-position: 0 0, 0 0, 0 0, 220px 110px, 24px 24px, 0 0;
+  }
+}
+
+@keyframes ambientBreath {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(14px, -10px, 0) scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes routeDashFlow {
+  to {
+    stroke-dashoffset: -120;
+  }
+}
+
+.animate-ambient-breath {
+  animation: ambientBreath 12s ease-in-out infinite;
+}
+
+.animate-ambient-breath-alt {
+  animation: ambientBreath 15s ease-in-out infinite reverse;
+}
+
+.animate-route-flow {
+  animation: routeDashFlow 8s linear infinite;
+}
+
+.animate-circuit-flow {
+  animation: routeDashFlow 10s linear infinite;
 }
 
 body {
@@ -213,10 +266,16 @@ body {
     scroll-behavior: auto !important;
     scroll-snap-type: none !important;
   }
+  .theme-simulasi,
+  .theme-metodologi,
   .animate-float-slow,
   .animate-pulse-ring,
   .pipeline-flow-line,
-  .pipeline-flow-line-reverse {
+  .pipeline-flow-line-reverse,
+  .animate-ambient-breath,
+  .animate-ambient-breath-alt,
+  .animate-route-flow,
+  .animate-circuit-flow {
     animation: none !important;
   }
   .depth-z-12,

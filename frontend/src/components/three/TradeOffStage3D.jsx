@@ -201,15 +201,15 @@ export default function TradeOffStage3D({
                 onMouseEnter={() => onHoverMode && onHoverMode(opt.key)}
                 onMouseLeave={() => onHoverMode && onHoverMode(null)}
                 onClick={() => onSelectMode && onSelectMode(opt.key)}
-                className={`relative text-left rounded-2xl p-4 border transition-all duration-300 cursor-pointer flex flex-col justify-between ${
-                  isDimmed ? 'opacity-50 scale-[0.985]' : 'opacity-100'
+                className={`relative text-left rounded-2xl p-4 border transition-all duration-200 cursor-pointer flex flex-col justify-between ${
+                  isDimmed ? 'opacity-55' : 'opacity-100'
                 } ${
                   isFocused
-                    ? 'scale-[1.02] ring-2 ring-sky-400/70 bg-slate-900 border-sky-400/80 shadow-2xl shadow-sky-500/20'
+                    ? 'scale-[1.01] ring-1 ring-sky-400/70 bg-slate-900 border-sky-400/80 shadow-xl shadow-sky-500/15'
                     : isHovered
-                      ? '-translate-y-1 bg-slate-900/95 border-sky-400/50 shadow-xl'
+                      ? '-translate-y-0.5 bg-slate-900/95 border-sky-400/50 shadow-lg shadow-sky-500/10'
                       : isWinner
-                        ? 'bg-gradient-to-b from-emerald-950/55 via-slate-900/95 to-slate-950 border-emerald-400/50 shadow-xl shadow-emerald-500/10'
+                        ? 'bg-gradient-to-b from-emerald-950/55 via-slate-900/95 to-slate-950 border-emerald-400/50 shadow-lg shadow-emerald-500/10'
                         : 'bg-slate-900/85 border-slate-800 hover:border-slate-700'
                 }`}
               >
