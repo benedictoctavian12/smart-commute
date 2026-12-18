@@ -394,7 +394,7 @@ function AppShell() {
     if (pageId === 'beranda') {
       return (
         <div className="theme-beranda relative flex-1 flex flex-col overflow-x-clip">
-          <div className="flex-1 flex flex-col justify-center">
+          <div className="flex-1 flex flex-col justify-start">
             <Home
               onStart={() => navigateToPage('simulasi')}
               onNavigateMethodology={() => navigateToPage('metodologi')}
@@ -409,7 +409,7 @@ function AppShell() {
       return (
         <div className="theme-simulasi relative flex-1 flex flex-col overflow-x-clip">
           <CorridorDriftBackdrop />
-          <div className="relative z-10 flex-1 py-10 sm:py-14">
+          <div className="relative z-10 flex-1 pt-6 pb-12 sm:pt-8 sm:pb-14">
             <Simulator {...simulator} />
           </div>
           <PageCardFooter pageId="simulasi" onNavigate={navigateToPage} />
@@ -420,7 +420,7 @@ function AppShell() {
     return (
       <div className="theme-metodologi relative flex-1 flex flex-col overflow-x-clip">
         <SignalLatticeBackdrop />
-        <div className="relative z-10 flex-1 py-10 sm:py-14">
+        <div className="relative z-10 flex-1 pt-6 pb-12 sm:pt-8 sm:pb-14">
           <Methodology />
         </div>
         <PageCardFooter pageId="metodologi" onNavigate={navigateToPage} />
