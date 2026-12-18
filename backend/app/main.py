@@ -1,4 +1,5 @@
 import asyncio
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
@@ -21,7 +22,7 @@ logger = get_logger(__name__)
 async def lifespan(app: FastAPI):
     logger.info("Initializing Smart Commute ML Engine on startup.")
     await asyncio.to_thread(initialize_ml_engine)
-    scheduler, retrain_task = start_retrain_scheduler()
+    scheduler, retrain_task = (None, None) if os.getenv("VERCEL") else start_retrain_scheduler()
     try:
         yield
     finally:
@@ -32,6 +33,9 @@ app = FastAPI(
     title="Smart Commute DSS API",
     description="Decision Support System API for Urban Mobility",
     version="2.0.0",
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+    openapi_url="/api/openapi.json",
     lifespan=lifespan,
 )
 
