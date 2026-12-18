@@ -73,3 +73,77 @@ export async function geocodeSearch(queryText) {
 
   return null
 }
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 3500) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Mengubah koordinat (lat, lng) menjadi nama alamat terdekat via Nominatim & Photon Reverse.
+ * Mengembalikan string alamat singkat atau null jika timeout/tidak ditemukan.
+ */
+export async function reverseGeocode(lat, lng) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+
+  // 1. Nominatim Reverse Geocoding
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+      lat
+    )}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`
+    const res = await fetchWithTimeout(url, {
+      headers: {
+        'Accept-Language': 'id,en',
+        'User-Agent': 'SmartCommuteDSS/2.0',
+      },
+    })
+    if (res.ok) {
+      const data = await res.json()
+      const addr = data?.address || {}
+      const parts = [
+        addr.road || addr.pedestrian || addr.residential || addr.amenity || addr.building,
+        addr.neighbourhood || addr.suburb || addr.village,
+        addr.city_district || addr.city || addr.town,
+      ].filter(Boolean)
+      if (parts.length > 0) {
+        return parts.slice(0, 3).join(', ')
+      }
+      if (data?.display_name) {
+        return data.display_name.split(',').slice(0, 3).map((s) => s.trim()).join(', ')
+      }
+    }
+  } catch {
+    // Fallback to Photon
+  }
+
+  // 2. Fallback: Photon Reverse Geocoding
+  try {
+    const photonUrl = `https://photon.komoot.io/reverse?lat=${encodeURIComponent(
+      lat
+    )}&lon=${encodeURIComponent(lng)}`
+    const res = await fetchWithTimeout(photonUrl)
+    if (res.ok) {
+      const data = await res.json()
+      const props = data?.features?.[0]?.properties
+      if (props) {
+        const parts = [
+          props.name || props.street,
+          props.district || props.suburb,
+          props.city || props.county,
+        ].filter(Boolean)
+        if (parts.length > 0) {
+          return parts.slice(0, 3).join(', ')
+        }
+      }
+    }
+  } catch {
+    // Ignore and allow coordinate fallback
+  }
+
+  return null
+}

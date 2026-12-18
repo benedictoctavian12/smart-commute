@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Html, OrbitControls } from '@react-three/drei'
-import { Crown, RotateCw, Sparkles } from 'lucide-react'
+import { Crown, RotateCcw, RotateCw, Sparkles } from 'lucide-react'
 import SceneErrorBoundary from './SceneErrorBoundary'
-import { use3DPerformance } from './use3DPerformance'
+import { disposeThreeScene, use3DPerformance } from './use3DPerformance'
 import {
   METRIC_CONFIG,
   MODE_META,
@@ -13,30 +13,35 @@ import {
   parsePm25,
 } from './tradeOffUtils'
 
+function SceneDisposer() {
+  const { scene, gl } = useThree()
+  useEffect(() => {
+    return () => {
+      disposeThreeScene(scene, gl)
+    }
+  }, [scene, gl])
+  return null
+}
+
 function KrlModel3D({ isWinner }) {
   return (
     <group>
-      {/* Main aerodynamic train car */}
       <mesh position={[0, 0.28, 0]}>
         <boxGeometry args={[2.1, 0.48, 0.56]} />
         <meshStandardMaterial color="#0f172a" roughness={0.3} metalness={0.65} />
       </mesh>
-      {/* Side stripe */}
       <mesh position={[0, 0.24, 0]}>
         <boxGeometry args={[2.12, 0.1, 0.58]} />
         <meshBasicMaterial color={isWinner ? '#34d399' : '#10b981'} toneMapped={false} />
       </mesh>
-      {/* Glowing windows */}
       <mesh position={[0, 0.36, 0]}>
         <boxGeometry args={[1.65, 0.12, 0.575]} />
         <meshBasicMaterial color="#7dd3fc" toneMapped={false} />
       </mesh>
-      {/* Nose cab */}
       <mesh position={[1.05, 0.26, 0]} rotation={[0, 0, -0.35]}>
         <boxGeometry args={[0.28, 0.44, 0.52]} />
         <meshStandardMaterial color="#1e293b" roughness={0.25} metalness={0.7} />
       </mesh>
-      {/* Pantograph */}
       <mesh position={[-0.3, 0.6, 0]}>
         <boxGeometry args={[0.45, 0.08, 0.26]} />
         <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.2} />
@@ -48,40 +53,34 @@ function KrlModel3D({ isWinner }) {
 function MotorcycleModel3D() {
   return (
     <group>
-      {/* Wheels */}
       <mesh position={[-0.55, 0.22, 0]}>
-        <torusGeometry args={[0.22, 0.065, 8, 18]} />
+        <torusGeometry args={[0.22, 0.065, 6, 14]} />
         <meshStandardMaterial color="#0f172a" roughness={0.5} metalness={0.4} />
       </mesh>
       <mesh position={[0.55, 0.22, 0]}>
-        <torusGeometry args={[0.22, 0.065, 8, 18]} />
+        <torusGeometry args={[0.22, 0.065, 6, 14]} />
         <meshStandardMaterial color="#0f172a" roughness={0.5} metalness={0.4} />
       </mesh>
-      {/* Rims */}
       <mesh position={[-0.55, 0.22, 0]}>
-        <torusGeometry args={[0.14, 0.02, 6, 16]} />
+        <torusGeometry args={[0.14, 0.02, 6, 12]} />
         <meshBasicMaterial color="#fbbf24" toneMapped={false} />
       </mesh>
       <mesh position={[0.55, 0.22, 0]}>
-        <torusGeometry args={[0.14, 0.02, 6, 16]} />
+        <torusGeometry args={[0.14, 0.02, 6, 12]} />
         <meshBasicMaterial color="#fbbf24" toneMapped={false} />
       </mesh>
-      {/* Chassis & tank */}
       <mesh position={[0, 0.36, 0]} rotation={[0, 0, 0.14]}>
         <boxGeometry args={[1.05, 0.22, 0.24]} />
         <meshStandardMaterial color="#f59e0b" roughness={0.3} metalness={0.6} />
       </mesh>
-      {/* Front cowl */}
       <mesh position={[0.42, 0.56, 0]} rotation={[0, 0, -0.45]}>
         <boxGeometry args={[0.32, 0.28, 0.22]} />
         <meshStandardMaterial color="#1e293b" roughness={0.35} metalness={0.6} />
       </mesh>
-      {/* Headlight */}
       <mesh position={[0.58, 0.52, 0]}>
         <boxGeometry args={[0.06, 0.1, 0.14]} />
         <meshBasicMaterial color="#fef08a" toneMapped={false} />
       </mesh>
-      {/* Handlebars */}
       <mesh position={[0.32, 0.68, 0]}>
         <boxGeometry args={[0.06, 0.06, 0.56]} />
         <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.25} />
@@ -93,22 +92,18 @@ function MotorcycleModel3D() {
 function CarModel3D() {
   return (
     <group>
-      {/* Lower body */}
       <mesh position={[0, 0.24, 0]}>
         <boxGeometry args={[1.95, 0.3, 0.86]} />
         <meshStandardMaterial color="#0ea5e9" roughness={0.28} metalness={0.65} />
       </mesh>
-      {/* Cabin */}
       <mesh position={[-0.08, 0.48, 0]}>
         <boxGeometry args={[1.08, 0.26, 0.72]} />
         <meshStandardMaterial color="#0f172a" roughness={0.2} metalness={0.8} />
       </mesh>
-      {/* Windshield glow */}
       <mesh position={[0.42, 0.46, 0]} rotation={[0, 0, -0.42]}>
         <boxGeometry args={[0.14, 0.24, 0.68]} />
         <meshBasicMaterial color="#7dd3fc" toneMapped={false} />
       </mesh>
-      {/* Wheels */}
       {[
         [-0.58, 0.14, 0.44],
         [0.58, 0.14, 0.44],
@@ -116,11 +111,10 @@ function CarModel3D() {
         [0.58, 0.14, -0.44],
       ].map(([wx, wy, wz], idx) => (
         <mesh key={idx} position={[wx, wy, wz]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.16, 0.16, 0.1, 14]} />
+          <cylinderGeometry args={[0.16, 0.16, 0.1, 10]} />
           <meshStandardMaterial color="#020617" roughness={0.6} />
         </mesh>
       ))}
-      {/* Headlights */}
       <mesh position={[0.98, 0.24, 0.28]}>
         <boxGeometry args={[0.04, 0.08, 0.16]} />
         <meshBasicMaterial color="#e0f2fe" toneMapped={false} />
@@ -129,7 +123,6 @@ function CarModel3D() {
         <boxGeometry args={[0.04, 0.08, 0.16]} />
         <meshBasicMaterial color="#e0f2fe" toneMapped={false} />
       </mesh>
-      {/* Taillight strip */}
       <mesh position={[-0.98, 0.26, 0]}>
         <boxGeometry args={[0.04, 0.07, 0.72]} />
         <meshBasicMaterial color="#fb7185" toneMapped={false} />
@@ -151,7 +144,7 @@ function WinnerCrown3D() {
   return (
     <group ref={crownRef} position={[0, 2.05, 0]}>
       <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.32, 0.055, 8, 20]} />
+        <torusGeometry args={[0.32, 0.055, 6, 16]} />
         <meshStandardMaterial color="#fbbf24" emissive="#f59e0b" emissiveIntensity={0.6} metalness={0.8} roughness={0.2} />
       </mesh>
       {[0, 1, 2, 3, 4].map((idx) => {
@@ -172,6 +165,57 @@ function WinnerCrown3D() {
       </mesh>
     </group>
   )
+}
+
+function WinnerHaloRing3D() {
+  const ringRef = useRef(null)
+
+  useFrame(({ clock }) => {
+    if (!ringRef.current) return
+    const t = clock.getElapsedTime()
+    const scale = 1 + ((t * 0.55) % 1) * 0.42
+    ringRef.current.scale.set(scale, scale, 1)
+    ringRef.current.material.opacity = (1 - ((t * 0.55) % 1)) * 0.6
+  })
+
+  return (
+    <mesh ref={ringRef} position={[0, 0.055, -0.5]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[1.65, 1.85, 22]} />
+      <meshBasicMaterial color="#34d399" transparent opacity={0.5} />
+    </mesh>
+  )
+}
+
+function CameraFocusController({ lockedX, controlsRef }) {
+  useFrame((state, delta) => {
+    const controls = controlsRef.current
+    const cam = state.camera
+    if (!controls || !controls.target) return
+
+    const step = Math.min(1, delta * 4.5)
+    const hasFocus = lockedX !== null && lockedX !== undefined
+
+    const desiredTargetX = hasFocus ? lockedX : 0
+    const desiredTargetY = hasFocus ? 0.55 : 0
+    const desiredTargetZ = hasFocus ? 0.25 : 0
+
+    controls.target.x += (desiredTargetX - controls.target.x) * step
+    controls.target.y += (desiredTargetY - controls.target.y) * step
+    controls.target.z += (desiredTargetZ - controls.target.z) * step
+
+    if (hasFocus) {
+      const desiredCamX = lockedX * 0.72
+      const desiredCamY = 4.1
+      const desiredCamZ = 8.1
+      cam.position.x += (desiredCamX - cam.position.x) * (step * 0.75)
+      cam.position.y += (desiredCamY - cam.position.y) * (step * 0.75)
+      cam.position.z += (desiredCamZ - cam.position.z) * (step * 0.75)
+    }
+
+    controls.update()
+  })
+
+  return null
 }
 
 function MetricPillar3D({
@@ -227,51 +271,19 @@ function MetricPillar3D({
         <meshStandardMaterial
           color={color}
           emissive={color}
-          emissiveIntensity={highlighted ? 0.65 : dimmed ? 0.1 : 0.35}
+          emissiveIntensity={highlighted ? 0.7 : dimmed ? 0.08 : 0.32}
           transparent
-          opacity={dimmed ? 0.32 : 0.92}
+          opacity={dimmed ? 0.24 : 0.94}
           roughness={0.25}
           metalness={0.45}
         />
       </mesh>
       <mesh ref={capRef} position={[0, 0.2, 0]}>
         <boxGeometry args={[0.46, 0.055, 0.46]} />
-        <meshBasicMaterial color={color} transparent opacity={dimmed ? 0.35 : 1} toneMapped={false} />
+        <meshBasicMaterial color={color} transparent opacity={dimmed ? 0.26 : 1} toneMapped={false} />
       </mesh>
     </group>
   )
-}
-
-function WinnerHaloRing3D() {
-  const ringRef = useRef(null)
-
-  useFrame(({ clock }) => {
-    if (!ringRef.current) return
-    const t = clock.getElapsedTime()
-    const scale = 1 + ((t * 0.55) % 1) * 0.42
-    ringRef.current.scale.set(scale, scale, 1)
-    ringRef.current.material.opacity = (1 - ((t * 0.55) % 1)) * 0.6
-  })
-
-  return (
-    <mesh ref={ringRef} position={[0, 0.055, -0.5]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[1.65, 1.85, 28]} />
-      <meshBasicMaterial color="#34d399" transparent opacity={0.5} />
-    </mesh>
-  )
-}
-
-function CameraFocusController({ targetX, controlsRef }) {
-  useFrame((_, delta) => {
-    const controls = controlsRef.current
-    if (!controls || !controls.target) return
-    const desiredX = (targetX || 0) * 0.42
-    const step = Math.min(1, delta * 4.5)
-    controls.target.x += (desiredX - controls.target.x) * step
-    controls.update()
-  })
-
-  return null
 }
 
 function ModeStation3D({
@@ -279,6 +291,8 @@ function ModeStation3D({
   normalizedMetrics,
   activeMetric,
   isFocused,
+  isModeHovered,
+  otherModeDimmed,
   hoveredMetricKey,
   onHover,
   onLeave,
@@ -299,7 +313,6 @@ function ModeStation3D({
 
   return (
     <group position={[meta.x, 0, 0]}>
-      {/* Hexagonal Pedestal */}
       <mesh
         position={[0, -0.08, -0.5]}
         onPointerOver={(e) => {
@@ -317,34 +330,37 @@ function ModeStation3D({
       >
         <cylinderGeometry args={[1.65, 1.85, 0.22, 6]} />
         <meshStandardMaterial
-          color={isWinner ? '#064e3b' : isFocused || isSelected ? '#0c4a6e' : '#0f172a'}
+          color={isWinner ? '#064e3b' : isFocused || isModeHovered || isSelected ? '#0c4a6e' : '#0f172a'}
           roughness={0.45}
           metalness={0.6}
         />
       </mesh>
 
-      {/* Pedestal Rim Ring */}
       <mesh position={[0, 0.04, -0.5]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1.48, 1.66, 24]} />
+        <ringGeometry args={[1.48, 1.66, 20]} />
         <meshBasicMaterial
-          color={isWinner ? '#34d399' : isFocused || isSelected ? '#38bdf8' : meta.accent}
+          color={isWinner ? '#34d399' : isFocused || isModeHovered || isSelected ? '#38bdf8' : meta.accent}
           transparent
-          opacity={isWinner || isFocused ? 0.95 : 0.4}
+          opacity={otherModeDimmed ? 0.18 : isWinner || isFocused || isModeHovered ? 0.95 : 0.45}
         />
       </mesh>
 
-      {/* Animated Halo + Spotlight Beam on Winner */}
       {isWinner && (
         <>
           <WinnerHaloRing3D />
           <mesh position={[0, 2.2, -0.5]}>
-            <coneGeometry args={[1.85, 4.4, 24, 1, true]} />
-            <meshBasicMaterial color="#10b981" transparent opacity={0.12} side={2} depthWrite={false} />
+            <coneGeometry args={[1.85, 4.4, 18, 1, true]} />
+            <meshBasicMaterial
+              color="#10b981"
+              transparent
+              opacity={otherModeDimmed ? 0.05 : 0.12}
+              side={2}
+              depthWrite={false}
+            />
           </mesh>
         </>
       )}
 
-      {/* Hovering Low-Poly Vehicle */}
       <group
         ref={vehicleRef}
         position={[0, 0.78, -0.5]}
@@ -366,7 +382,6 @@ function ModeStation3D({
         {option.key === 'car' && <CarModel3D />}
       </group>
 
-      {/* Floating Winner Crown & Crisp Badge */}
       {isWinner && (
         <group position={[0, 0, -0.5]}>
           <WinnerCrown3D />
@@ -378,13 +393,14 @@ function ModeStation3D({
         </group>
       )}
 
-      {/* Floating Crisp Stat Badge above each mode */}
       <Html position={[0, 1.52, 0.7]} center distanceFactor={11.5} occlude={false}>
         <div
-          className={`pointer-events-none px-2.5 py-1 rounded-xl border backdrop-blur-md text-center shadow-lg transition ${
+          className={`pointer-events-none px-2.5 py-1 rounded-xl border backdrop-blur-md text-center shadow-lg transition-opacity duration-200 ${
+            otherModeDimmed ? 'opacity-45' : 'opacity-100'
+          } ${
             isWinner
               ? 'bg-emerald-950/90 border-emerald-400/65 text-emerald-200'
-              : isFocused
+              : isFocused || isModeHovered
                 ? 'bg-slate-900/95 border-sky-400/70 text-white'
                 : 'bg-slate-950/85 border-slate-700/80 text-slate-200'
           }`}
@@ -396,14 +412,16 @@ function ModeStation3D({
         </div>
       </Html>
 
-      {/* 4 Interactive Metric Pillars */}
       {METRIC_CONFIG.map((metric) => {
         const valNorm = normalizedMetrics[metric.key] ?? 0.2
         const height = 0.28 + valNorm * 2.15
-        const dimmed = activeMetric !== 'all' && activeMetric !== metric.key
+        const dimmed =
+          otherModeDimmed || (activeMetric !== 'all' && activeMetric !== metric.key)
         const highlighted =
-          activeMetric === metric.key ||
-          (isFocused && hoveredMetricKey === metric.key)
+          !otherModeDimmed &&
+          (activeMetric === metric.key ||
+            (isModeHovered && (!hoveredMetricKey || hoveredMetricKey === metric.key)) ||
+            (isFocused && !isModeHovered))
 
         return (
           <MetricPillar3D
@@ -424,16 +442,26 @@ function ModeStation3D({
   )
 }
 
-function Css3DFallbackStage({ orderedOptions, activeMetric, focusedKey, onSelectMode }) {
+function Css25DFallbackStage({
+  orderedOptions,
+  activeMetric,
+  focusedKey,
+  hoveredKey,
+  onHoverMode,
+  onSelectMode,
+}) {
   const maxDur = Math.max(...orderedOptions.map((o) => Number(o.duration_min) || 1), 1)
   const maxCo2 = Math.max(...orderedOptions.map((o) => Number(o.co2_grams) || 1), 1)
   const maxPm = Math.max(...orderedOptions.map((o) => parsePm25(o.aqi_risk) || 1), 1)
+  const highlightTarget = hoveredKey || focusedKey
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 sm:p-6">
       {orderedOptions.map((opt) => {
         const meta = MODE_META[opt.key] || MODE_META.car
         const pm25 = parsePm25(opt.aqi_risk)
+        const isActive = highlightTarget === opt.key
+        const isDimmed = Boolean(highlightTarget && highlightTarget !== opt.key)
         const bars = [
           { key: 'duration', label: 'Waktu', pct: (opt.duration_min / maxDur) * 100, val: formatDurationCompact(opt.duration_min), color: 'bg-sky-400' },
           { key: 'p_late', label: 'Telat', pct: opt.p_late * 100, val: `${Math.round(opt.p_late * 100)}%`, color: 'bg-rose-400' },
@@ -444,11 +472,17 @@ function Css3DFallbackStage({ orderedOptions, activeMetric, focusedKey, onSelect
           <button
             type="button"
             key={opt.key}
+            onMouseEnter={() => onHoverMode && onHoverMode(opt.key)}
+            onMouseLeave={() => onHoverMode && onHoverMode(null)}
             onClick={() => onSelectMode && onSelectMode(opt.key)}
-            className={`text-left p-4 rounded-2xl border transition cursor-pointer ${
-              focusedKey === opt.key
-                ? 'bg-slate-900/90 border-sky-400/60'
-                : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
+            className={`text-left p-4 rounded-2xl border transition-all duration-200 cursor-pointer ${
+              isDimmed ? 'opacity-65 scale-[0.985]' : 'opacity-100'
+            } ${
+              isActive
+                ? 'bg-slate-900/95 border-sky-400/70 shadow-lg shadow-sky-500/15 scale-[1.02]'
+                : opt.recommended
+                  ? 'bg-emerald-950/35 border-emerald-500/40'
+                  : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
             }`}
           >
             <div className="flex items-center justify-between mb-3">
@@ -469,7 +503,7 @@ function Css3DFallbackStage({ orderedOptions, activeMetric, focusedKey, onSelect
                       <span>{b.val}</span>
                     </div>
                     <div className="h-2 rounded-full bg-slate-900 overflow-hidden">
-                      <div className={`h-full rounded-full ${b.color}`} style={{ width: `${Math.max(8, Math.min(100, b.pct))}%` }} />
+                      <div className={`h-full rounded-full ${b.color} transition-all duration-500`} style={{ width: `${Math.max(8, Math.min(100, b.pct))}%` }} />
                     </div>
                   </div>
                 )
@@ -482,12 +516,21 @@ function Css3DFallbackStage({ orderedOptions, activeMetric, focusedKey, onSelect
   )
 }
 
-export default function TradeOffStage3D({ results, focusedMode, onSelectMode }) {
+export default function TradeOffStage3D({
+  results,
+  focusedMode,
+  hoveredMode,
+  onHoverMode,
+  onSelectMode,
+  onResetFocus,
+}) {
   const [activeMetric, setActiveMetric] = useState('all')
   const [autoRotate, setAutoRotate] = useState(true)
   const [hoveredState, setHoveredState] = useState(null)
   const controlsRef = useRef(null)
-  const { containerRef, canRender3D, shouldAnimate } = use3DPerformance()
+  const { containerRef, shouldMountCanvas, shouldAnimate, liteMode } = use3DPerformance({
+    rootMargin: '120px 0px',
+  })
 
   const orderedOptions = useMemo(() => {
     const byKey = new Map((results || []).map((item) => [item.key, item]))
@@ -512,9 +555,10 @@ export default function TradeOffStage3D({ results, focusedMode, onSelectMode }) 
     return map
   }, [orderedOptions])
 
+  const currentHoverKey = hoveredState?.modeKey || hoveredMode || null
+  const highlightKey = currentHoverKey || focusedMode || null
   const activeKey =
-    hoveredState?.modeKey ||
-    focusedMode ||
+    highlightKey ||
     orderedOptions.find((o) => o.recommended)?.key ||
     orderedOptions[0]?.key
 
@@ -524,6 +568,7 @@ export default function TradeOffStage3D({ results, focusedMode, onSelectMode }) 
   const inspectedMeta = MODE_META[inspectedOption.key] || MODE_META.car
   const inspectedPm25 = parsePm25(inspectedOption.aqi_risk)
   const inspectedPenalty = computeDssPenalty(inspectedOption)
+  const lockedMeta = focusedMode ? MODE_META[focusedMode] : null
 
   return (
     <div
@@ -531,14 +576,14 @@ export default function TradeOffStage3D({ results, focusedMode, onSelectMode }) 
       className="relative rounded-3xl bg-slate-950/85 border border-slate-800/90 shadow-2xl overflow-hidden"
     >
       {/* Top Control Bar */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-800/80 bg-slate-950/75 backdrop-blur-md">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md">
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-300 font-mono text-[11px] font-bold">
             <Sparkles className="w-3.5 h-3.5 text-sky-400" />
-            3D TRADE-OFF STAGE
+            {liteMode ? '2.5D TRADE-OFF STAGE (LITE)' : '3D TRADE-OFF STAGE'}
           </span>
           <span className="hidden sm:inline text-xs text-slate-400">
-            Putar stage atau arahkan kursor ke pilar metrik
+            Hover untuk sorot • Klik moda untuk fokus &amp; zoom
           </span>
         </div>
 
@@ -570,51 +615,74 @@ export default function TradeOffStage3D({ results, focusedMode, onSelectMode }) 
             )
           })}
 
-          {canRender3D && (
+          {focusedMode && onResetFocus && (
+            <button
+              type="button"
+              onClick={onResetFocus}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-mono bg-sky-500/15 text-sky-300 border border-sky-400/40 hover:bg-sky-500/25 transition cursor-pointer"
+              title="Kembali ke panorama 3 moda"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Reset View
+            </button>
+          )}
+
+          {shouldMountCanvas && (
             <button
               type="button"
               onClick={() => setAutoRotate((prev) => !prev)}
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-mono border transition cursor-pointer ${
-                autoRotate
+                autoRotate && !focusedMode
                   ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
                   : 'bg-slate-900 text-slate-400 border-slate-800'
               }`}
               title="Toggle Auto-Orbit"
             >
-              <RotateCw className={`w-3 h-3 ${autoRotate ? 'animate-spin' : ''}`} style={{ animationDuration: '6s' }} />
+              <RotateCw className={`w-3 h-3 ${autoRotate && !focusedMode ? 'animate-spin' : ''}`} style={{ animationDuration: '6s' }} />
               Orbit
             </button>
           )}
         </div>
       </div>
 
-      {/* 3D WebGL Stage or CSS Fallback */}
-      {!canRender3D ? (
-        <Css3DFallbackStage
+      {/* 3D WebGL Stage (Unmounts completely offscreen or in Lite Mode) */}
+      {!shouldMountCanvas ? (
+        <Css25DFallbackStage
           orderedOptions={orderedOptions}
           activeMetric={activeMetric}
-          focusedKey={activeKey}
+          focusedKey={focusedMode}
+          hoveredKey={currentHoverKey}
+          onHoverMode={onHoverMode}
           onSelectMode={onSelectMode}
         />
       ) : (
         <SceneErrorBoundary
           fallback={
-            <Css3DFallbackStage
+            <Css25DFallbackStage
               orderedOptions={orderedOptions}
               activeMetric={activeMetric}
-              focusedKey={activeKey}
+              focusedKey={focusedMode}
+              hoveredKey={currentHoverKey}
+              onHoverMode={onHoverMode}
               onSelectMode={onSelectMode}
             />
           }
         >
           <div className="relative h-[330px] sm:h-[390px] w-full">
             <Canvas
-              dpr={[1, 1.5]}
+              dpr={[1, 1.2]}
               shadows={false}
               frameloop={shouldAnimate ? 'always' : 'never'}
-              camera={{ position: [0, 5.4, 11.4], fov: 36, near: 0.5, far: 80 }}
-              gl={{ antialias: true, powerPreference: 'high-performance', alpha: true }}
+              camera={{ position: [0, 5.4, 11.4], fov: 36, near: 0.5, far: 70 }}
+              gl={{
+                antialias: false,
+                powerPreference: 'high-performance',
+                alpha: false,
+                stencil: false,
+                depth: true,
+              }}
             >
+              <SceneDisposer />
               <color attach="background" args={['#020617']} />
               <fog attach="fog" args={['#020617', 14, 34]} />
 
@@ -623,30 +691,42 @@ export default function TradeOffStage3D({ results, focusedMode, onSelectMode }) 
               <directionalLight position={[8, 14, 10]} intensity={1.25} color="#bae6fd" />
               <directionalLight position={[-8, 8, -8]} intensity={0.55} color="#818cf8" />
 
-              {/* Stage Floor & Subtle Grid */}
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.2, 0]}>
                 <planeGeometry args={[28, 16]} />
                 <meshStandardMaterial color="#020617" roughness={0.95} />
               </mesh>
-              <gridHelper args={[22, 24, '#0f2942', '#09152b']} position={[0, -0.19, 0]} />
+              <gridHelper args={[22, 20, '#0f2942', '#09152b']} position={[0, -0.19, 0]} />
 
-              {orderedOptions.map((opt) => (
-                <ModeStation3D
-                  key={opt.key}
-                  option={opt}
-                  normalizedMetrics={normalizedByMode[opt.key] || {}}
-                  activeMetric={activeMetric}
-                  isFocused={activeKey === opt.key}
-                  hoveredMetricKey={hoveredState?.metricKey || null}
-                  onHover={(modeKey, metricKey) => setHoveredState({ modeKey, metricKey })}
-                  onLeave={() => setHoveredState(null)}
-                  onSelect={(modeKey) => {
-                    if (onSelectMode) onSelectMode(modeKey)
-                  }}
-                />
-              ))}
+              {orderedOptions.map((opt) => {
+                const isModeHovered = currentHoverKey === opt.key
+                const isModeFocused = focusedMode === opt.key
+                const otherModeDimmed = Boolean(highlightKey && highlightKey !== opt.key)
+                return (
+                  <ModeStation3D
+                    key={opt.key}
+                    option={opt}
+                    normalizedMetrics={normalizedByMode[opt.key] || {}}
+                    activeMetric={activeMetric}
+                    isFocused={isModeFocused}
+                    isModeHovered={isModeHovered}
+                    otherModeDimmed={otherModeDimmed}
+                    hoveredMetricKey={hoveredState?.metricKey || null}
+                    onHover={(modeKey, metricKey) => {
+                      setHoveredState({ modeKey, metricKey })
+                      if (onHoverMode) onHoverMode(modeKey)
+                    }}
+                    onLeave={() => {
+                      setHoveredState(null)
+                      if (onHoverMode) onHoverMode(null)
+                    }}
+                    onSelect={(modeKey) => {
+                      if (onSelectMode) onSelectMode(modeKey)
+                    }}
+                  />
+                )
+              })}
 
-              <CameraFocusController targetX={inspectedMeta.x} controlsRef={controlsRef} />
+              <CameraFocusController lockedX={lockedMeta ? lockedMeta.x : null} controlsRef={controlsRef} />
 
               <OrbitControls
                 ref={controlsRef}
@@ -654,8 +734,8 @@ export default function TradeOffStage3D({ results, focusedMode, onSelectMode }) 
                 enablePan={false}
                 minPolarAngle={Math.PI / 6}
                 maxPolarAngle={Math.PI / 2.25}
-                autoRotate={shouldAnimate && autoRotate && !hoveredState}
-                autoRotateSpeed={0.65}
+                autoRotate={shouldAnimate && autoRotate && !hoveredState && !focusedMode}
+                autoRotateSpeed={0.6}
               />
             </Canvas>
           </div>
@@ -671,6 +751,11 @@ export default function TradeOffStage3D({ results, focusedMode, onSelectMode }) 
           {inspectedOption.recommended && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold">
               <Crown className="w-3.5 h-3.5" /> Penalti DSS Terendah ({inspectedPenalty})
+            </span>
+          )}
+          {focusedMode === inspectedOption.key && (
+            <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 font-mono text-[10px] font-semibold">
+              FOKUS TERKUNCI
             </span>
           )}
           {inspectedOption.is_selected && (

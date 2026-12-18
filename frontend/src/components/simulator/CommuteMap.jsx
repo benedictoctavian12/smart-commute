@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react'
+import { useEffect } from 'react'
 import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
+import { MapPin, X } from 'lucide-react'
 import CockpitBar from './commutemap/CockpitBar'
 import RoutePills from './commutemap/RoutePills'
 import RouteLayers from './commutemap/RouteLayers'
@@ -31,9 +32,14 @@ function MapController({ centerCoords, originCoords, destCoords }) {
   return null
 }
 
-function MapPicker({ onPick }) {
+function MapPicker({ pickingTarget, onPickLocation }) {
   useMapEvents({
-    click(e) { onPick([e.latlng.lat, e.latlng.lng]) },
+    click(e) {
+      if (pickingTarget !== 'origin' && pickingTarget !== 'destination') return
+      if (onPickLocation) {
+        onPickLocation(pickingTarget, [e.latlng.lat, e.latlng.lng])
+      }
+    },
   })
   return null
 }
@@ -42,7 +48,11 @@ export default function CommuteMap(props) {
   const {
     originCoords,
     destCoords,
-    onPickOrigin,
+    pickingTarget,
+    setPickingTarget,
+    resolvingPin,
+    handlePickLocation,
+    handleSwapLocations,
     activeFocus,
     routesPreview,
     selectedRouteId,
@@ -50,14 +60,21 @@ export default function CommuteMap(props) {
     handleSearchOrigin,
     handleSearchDest,
     handleAnalyze,
-    loading
+    loading,
   } = props
+
+  const isPicking = pickingTarget === 'origin' || pickingTarget === 'destination'
+  const isPickingOrigin = pickingTarget === 'origin'
 
   return (
     <div className="w-full flex flex-col gap-3">
       {/* 1. Cockpit Kontrol Atas */}
       <CockpitBar
         {...props}
+        pickingTarget={pickingTarget}
+        setPickingTarget={setPickingTarget}
+        resolvingPin={resolvingPin}
+        onSwapLocations={props.onSwapLocations || handleSwapLocations}
         onSearchOrigin={props.onSearchOrigin || handleSearchOrigin}
         onSearchDest={props.onSearchDest || handleSearchDest}
         onAnalyze={props.onAnalyze || handleAnalyze}
@@ -65,7 +82,45 @@ export default function CommuteMap(props) {
       />
 
       {/* 2. Kanvas Peta Leaflet */}
-      <div className="relative w-full h-[540px] lg:h-[620px] rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-950">
+      <div
+        className={`relative w-full h-[540px] lg:h-[620px] rounded-2xl overflow-hidden border shadow-2xl bg-slate-950 transition-colors ${
+          isPicking
+            ? isPickingOrigin
+              ? 'border-sky-400/80 ring-2 ring-sky-400/30 map-picking-cursor'
+              : 'border-rose-400/80 ring-2 ring-rose-400/30 map-picking-cursor'
+            : 'border-slate-800'
+        }`}
+      >
+        {/* Floating Instruction Banner saat mode Pinpoint aktif */}
+        {isPicking && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] w-[calc(100%-1.5rem)] max-w-xl flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl shadow-2xl backdrop-blur-xl border animate-in fade-in duration-200 bg-slate-950/95 border-slate-700">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                className={`p-1.5 rounded-lg border shrink-0 ${
+                  isPickingOrigin
+                    ? 'bg-sky-500/20 text-sky-300 border-sky-400/50'
+                    : 'bg-rose-500/20 text-rose-300 border-rose-400/50'
+                }`}
+              >
+                <MapPin className="w-4 h-4 animate-bounce" />
+              </span>
+              <p className="text-xs sm:text-sm font-semibold text-white truncate">
+                {isPickingOrigin
+                  ? 'Mode Pilih Titik Asal — klik peta untuk meletakkan pin'
+                  : 'Mode Pilih Titik Tujuan — klik peta untuk meletakkan pin'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPickingTarget && setPickingTarget(null)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 shrink-0 transition cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              Batal
+            </button>
+          </div>
+        )}
+
         <MapContainer
           center={originCoords || [-6.1754, 106.8272]}
           zoom={12}
@@ -82,8 +137,14 @@ export default function CommuteMap(props) {
             originCoords={originCoords}
             destCoords={destCoords}
           />
-          <MapPicker onPick={onPickOrigin} />
-          <RouteLayers {...props} />
+          <MapPicker
+            pickingTarget={pickingTarget}
+            onPickLocation={props.onPickLocation || handlePickLocation}
+          />
+          <RouteLayers
+            {...props}
+            onPickLocation={props.onPickLocation || handlePickLocation}
+          />
         </MapContainer>
 
         {/* 3. Floating Route Pills */}
@@ -95,10 +156,10 @@ export default function CommuteMap(props) {
 
         {/* 4. Legend Mini */}
         <div className="absolute bottom-3 left-3 z-[1000] bg-slate-950/85 backdrop-blur-md border border-slate-800 px-3 py-1 rounded-lg text-[11px] text-slate-400 flex flex-wrap items-center gap-3">
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500"></span> Rel Kereta / Subway</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-sky-400"></span> Akses / Jalan Raya</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400 border border-white"></span> Stasiun Transit</span>
-          <span className="hidden sm:inline text-slate-500">• Klik peta untuk titik asal</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500" /> Rel Kereta / Subway</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-sky-400" /> Akses / Jalan Raya</span>
+          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400 border border-white" /> Stasiun Transit</span>
+          <span className="hidden sm:inline text-slate-400">• Gunakan Pin Asal / Tujuan atau geser marker A/B</span>
         </div>
       </div>
     </div>

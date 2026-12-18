@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react'
+import { Box, Zap } from 'lucide-react'
+import { useLiteMode } from '../three/use3DPerformance'
 import AuthModal from '../auth/AuthModal'
 import NavBrand from './navbar/NavBrand'
 import NavLinks from './navbar/NavLinks'
@@ -7,6 +9,7 @@ import NavActions from './navbar/NavActions'
 export default function Navbar({ activeSection, onNavigate }) {
   const [isAuthOpen, setIsAuthOpen] = useState(false)
   const [scrollProgress, setScrollProgress] = useState(0)
+  const { liteMode, toggleLiteMode } = useLiteMode()
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       const saved = localStorage.getItem('smart_commute_user')
@@ -56,11 +59,39 @@ export default function Navbar({ activeSection, onNavigate }) {
           <div className="hidden md:flex">
             <NavLinks activeSection={activeSection} onNavigate={onNavigate} />
           </div>
-          <NavActions
-            currentUser={currentUser}
-            onLogout={handleLogout}
-            onOpenAuth={() => setIsAuthOpen(true)}
-          />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleLiteMode}
+              title={
+                liteMode
+                  ? 'Mode Lite Aktif (WebGL Dimatikan untuk Hemat RAM) — Klik untuk Mode 3D'
+                  : 'Mode 3D Aktif — Klik untuk Mode Lite Hemat RAM'
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-bold border transition cursor-pointer ${
+                liteMode
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/45 shadow-sm shadow-emerald-500/15'
+                  : 'bg-slate-900/90 text-sky-300 border-slate-700/80 hover:border-sky-400/50'
+              }`}
+            >
+              {liteMode ? (
+                <>
+                  <Zap className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Lite</span>
+                </>
+              ) : (
+                <>
+                  <Box className="w-3.5 h-3.5 text-sky-400" />
+                  <span>3D</span>
+                </>
+              )}
+            </button>
+            <NavActions
+              currentUser={currentUser}
+              onLogout={handleLogout}
+              onOpenAuth={() => setIsAuthOpen(true)}
+            />
+          </div>
         </div>
 
         {/* Mobile Sticky Section Spy Bar */}

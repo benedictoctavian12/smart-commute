@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { LiteModeContext } from './liteModeContext'
 
 let cachedWebGLSupport = null
 
@@ -28,17 +29,57 @@ export function detectWebGLSupport() {
   return cachedWebGLSupport
 }
 
+/**
+ * Traverse a Three.js scene and dispose all geometries, materials, and textures on unmount
+ * so offscreen WebGL contexts do not accumulate in GPU/RAM.
+ */
+export function disposeThreeScene(scene, gl) {
+  if (scene) {
+    scene.traverse((obj) => {
+      if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+        obj.geometry.dispose()
+      }
+      if (obj.material) {
+        const materials = Array.isArray(obj.material) ? obj.material : [obj.material]
+        materials.forEach((mat) => {
+          if (!mat) return
+          const texKeys = ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'alphaMap']
+          texKeys.forEach((key) => {
+            if (mat[key] && typeof mat[key].dispose === 'function') {
+              mat[key].dispose()
+            }
+          })
+          if (typeof mat.dispose === 'function') {
+            mat.dispose()
+          }
+        })
+      }
+    })
+  }
+  if (gl?.renderLists?.dispose) {
+    gl.renderLists.dispose()
+  }
+  if (gl?.dispose) {
+    gl.dispose()
+  }
+}
+
+export function useLiteMode() {
+  return useContext(LiteModeContext)
+}
+
 function getInitialReducedMotion() {
   if (typeof window === 'undefined' || !window.matchMedia) return false
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 /**
- * Coordinate viewport visibility, tab activity, WebGL capability, and reduced-motion
- * preferences so WebGL render loops automatically pause off-screen or in inactive tabs.
+ * Coordinate viewport visibility (to completely unmount offscreen WebGL canvases),
+ * tab activity, Lite Mode, WebGL capability, and reduced-motion preferences.
  */
-export function use3DPerformance({ forceStatic = false } = {}) {
+export function use3DPerformance({ forceStatic = false, rootMargin = '120px 0px' } = {}) {
   const containerRef = useRef(null)
+  const { liteMode } = useLiteMode()
   const [isInView, setIsInView] = useState(true)
   const [isTabVisible, setIsTabVisible] = useState(() =>
     typeof document === 'undefined' ? true : document.visibilityState !== 'hidden'
@@ -55,11 +96,11 @@ export function use3DPerformance({ forceStatic = false } = {}) {
         const entry = entries[0]
         if (entry) setIsInView(entry.isIntersecting)
       },
-      { threshold: 0.05 }
+      { threshold: 0.01, rootMargin }
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
+  }, [rootMargin])
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined
@@ -82,8 +123,9 @@ export function use3DPerformance({ forceStatic = false } = {}) {
     return () => mq.removeListener(onChange)
   }, [])
 
-  const canRender3D = webglSupported && !reducedMotion
-  const shouldAnimate = canRender3D && isInView && isTabVisible && !forceStatic
+  const canRender3D = webglSupported && !reducedMotion && !liteMode
+  const shouldMountCanvas = canRender3D && isInView
+  const shouldAnimate = shouldMountCanvas && isTabVisible && !forceStatic
 
   return {
     containerRef,
@@ -91,7 +133,9 @@ export function use3DPerformance({ forceStatic = false } = {}) {
     isTabVisible,
     reducedMotion,
     webglSupported,
+    liteMode,
     canRender3D,
+    shouldMountCanvas,
     shouldAnimate,
   }
 }

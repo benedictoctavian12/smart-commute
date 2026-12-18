@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLiteMode } from './use3DPerformance'
 
 /**
  * Interactive CSS 3D depth card with cursor-tracked perspective tilt, dynamic specular
@@ -17,6 +18,7 @@ export default function TiltCard3D({
   style = {},
 }) {
   const cardRef = useRef(null)
+  const { liteMode } = useLiteMode()
   const [hovered, setHovered] = useState(false)
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 })
   const [reducedMotion, setReducedMotion] = useState(() =>
@@ -37,8 +39,10 @@ export default function TiltCard3D({
     return () => mq.removeListener(onChange)
   }, [])
 
+  const isFlat = disabled || reducedMotion || liteMode
+
   const handlePointerMove = (e) => {
-    if (disabled || reducedMotion || !cardRef.current) return
+    if (isFlat || !cardRef.current) return
     const rect = cardRef.current.getBoundingClientRect()
     if (!rect.width || !rect.height) return
     const px = (e.clientX - rect.left) / rect.width
@@ -64,12 +68,11 @@ export default function TiltCard3D({
     if (onMouseLeave) onMouseLeave(e)
   }
 
-  const transformValue =
-    disabled || reducedMotion
-      ? 'none'
-      : hovered
-        ? `perspective(1100px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale3d(${scaleOnHover}, ${scaleOnHover}, ${scaleOnHover})`
-        : 'perspective(1100px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)'
+  const transformValue = isFlat
+    ? 'none'
+    : hovered
+      ? `perspective(1100px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale3d(${scaleOnHover}, ${scaleOnHover}, ${scaleOnHover})`
+      : 'perspective(1100px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)'
 
   return (
     <div
@@ -81,17 +84,17 @@ export default function TiltCard3D({
       data-hovered={hovered ? 'true' : 'false'}
       className={`relative ${className}`}
       style={{
-        transformStyle: reducedMotion ? 'flat' : 'preserve-3d',
+        transformStyle: isFlat ? 'flat' : 'preserve-3d',
         transform: transformValue,
         transition: hovered
           ? 'transform 110ms cubic-bezier(0.22, 1, 0.36, 1)'
           : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
-        willChange: hovered && !reducedMotion ? 'transform' : 'auto',
+        willChange: hovered && !isFlat ? 'transform' : 'auto',
         ...style,
       }}
     >
       {/* Dynamic specular spotlight tracking the pointer */}
-      {!reducedMotion && (
+      {!isFlat && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-300"

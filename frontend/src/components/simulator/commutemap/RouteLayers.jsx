@@ -1,5 +1,22 @@
 import React from 'react'
-import { Marker, Popup, Polyline, CircleMarker } from 'react-leaflet'
+import L from 'leaflet'
+import { Marker, Popup, Polyline, CircleMarker, Tooltip } from 'react-leaflet'
+
+function createPinIcon(label, bgGradient, borderColor) {
+  return L.divIcon({
+    className: 'custom-pin-marker',
+    html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);">
+      <div style="width:28px;height:28px;border-radius:9999px;background:${bgGradient};border:2px solid ${borderColor};color:#020617;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(2,6,23,0.75);">${label}</div>
+      <div style="width:2px;height:8px;background:${borderColor};"></div>
+    </div>`,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+    popupAnchor: [0, -34],
+  })
+}
+
+const ORIGIN_PIN_ICON = createPinIcon('A', 'linear-gradient(135deg,#38bdf8,#34d399)', '#e0f2fe')
+const DEST_PIN_ICON = createPinIcon('B', 'linear-gradient(135deg,#fb7185,#f97316)', '#ffe4e6')
 
 export default function RouteLayers({
   originCoords,
@@ -8,7 +25,8 @@ export default function RouteLayers({
   destText,
   routesPreview = [],
   selectedRouteId = 0,
-  onSelectRoute
+  onSelectRoute,
+  onPickLocation,
 }) {
   // Urutkan agar rute yang sedang dipilih digambar paling atas (terakhir)
   const sortedRoutes = [...routesPreview].sort((a, b) => {
@@ -20,20 +38,50 @@ export default function RouteLayers({
   return (
     <>
       {originCoords && (
-        <Marker position={originCoords}>
+        <Marker
+          position={originCoords}
+          icon={ORIGIN_PIN_ICON}
+          draggable={true}
+          eventHandlers={{
+            dragend: (e) => {
+              const ll = e.target.getLatLng()
+              if (onPickLocation) onPickLocation('origin', [ll.lat, ll.lng])
+            },
+          }}
+        >
+          <Tooltip direction="top" offset={[0, -36]} permanent className="!bg-slate-950/90 !text-sky-300 !border-sky-500/50 !text-[10px] !font-mono !font-bold !px-2 !py-0.5 !rounded-md">
+            Asal
+          </Tooltip>
           <Popup>
-            <div className="text-xs font-sans">
-              <span className="font-bold text-sky-400">📍 Titik Asal</span><br />{originText}
+            <div className="text-xs font-sans space-y-1">
+              <span className="font-bold text-sky-400">📍 Titik Asal (A)</span>
+              <div className="text-slate-200">{originText}</div>
+              <div className="text-[10px] text-slate-400">Geser pin di peta untuk penyesuaian halus</div>
             </div>
           </Popup>
         </Marker>
       )}
 
       {destCoords && (
-        <Marker position={destCoords}>
+        <Marker
+          position={destCoords}
+          icon={DEST_PIN_ICON}
+          draggable={true}
+          eventHandlers={{
+            dragend: (e) => {
+              const ll = e.target.getLatLng()
+              if (onPickLocation) onPickLocation('destination', [ll.lat, ll.lng])
+            },
+          }}
+        >
+          <Tooltip direction="top" offset={[0, -36]} permanent className="!bg-slate-950/90 !text-rose-300 !border-rose-500/50 !text-[10px] !font-mono !font-bold !px-2 !py-0.5 !rounded-md">
+            Tujuan
+          </Tooltip>
           <Popup>
-            <div className="text-xs font-sans">
-              <span className="font-bold text-rose-400">🎯 Titik Tujuan</span><br />{destText}
+            <div className="text-xs font-sans space-y-1">
+              <span className="font-bold text-rose-400">🎯 Titik Tujuan (B)</span>
+              <div className="text-slate-200">{destText}</div>
+              <div className="text-[10px] text-slate-400">Geser pin di peta untuk penyesuaian halus</div>
             </div>
           </Popup>
         </Marker>

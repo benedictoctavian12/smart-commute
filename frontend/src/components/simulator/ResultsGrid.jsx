@@ -19,7 +19,8 @@ function ModeBadgeIcon({ modeKey, className = 'w-6 h-6' }) {
 }
 
 export default function ResultsGrid({ results }) {
-  const [focusedMode, setFocusedMode] = useState(null)
+  const [lockedMode, setLockedMode] = useState(null)
+  const [hoveredMode, setHoveredMode] = useState(null)
   const [flippedMap, setFlippedMap] = useState({})
 
   const orderedResults = useMemo(() => {
@@ -41,7 +42,8 @@ export default function ResultsGrid({ results }) {
 
   const selectedOption = orderedResults.find((opt) => opt.is_selected) || orderedResults[0]
   const winnerOption = orderedResults.find((opt) => opt.recommended) || orderedResults[0]
-  const activeFocused = focusedMode || winnerOption?.key || selectedOption?.key
+  const activeFocused = hoveredMode || lockedMode || winnerOption?.key || selectedOption?.key
+  const visualFocus = hoveredMode || lockedMode
 
   const maxDuration = Math.max(...orderedResults.map((o) => Number(o.duration_min) || 1), 1)
   const maxCo2 = Math.max(...orderedResults.map((o) => Number(o.co2_grams) || 1), 1)
@@ -99,8 +101,11 @@ export default function ResultsGrid({ results }) {
       >
         <TradeOffStage3D
           results={orderedResults}
-          focusedMode={activeFocused}
-          onSelectMode={(modeKey) => setFocusedMode(modeKey)}
+          focusedMode={lockedMode}
+          hoveredMode={hoveredMode}
+          onHoverMode={setHoveredMode}
+          onSelectMode={(modeKey) => setLockedMode((prev) => (prev === modeKey ? null : modeKey))}
+          onResetFocus={() => setLockedMode(null)}
         />
       </Suspense>
 
@@ -190,8 +195,9 @@ export default function ResultsGrid({ results }) {
                     return (
                       <div
                         key={row.key}
-                        onMouseEnter={() => setFocusedMode(row.key)}
-                        onClick={() => setFocusedMode(row.key)}
+                        onMouseEnter={() => setHoveredMode(row.key)}
+                        onMouseLeave={() => setHoveredMode(null)}
+                        onClick={() => setLockedMode((prev) => (prev === row.key ? null : row.key))}
                         className={`p-1.5 rounded-lg transition cursor-pointer ${
                           isActive ? 'bg-slate-800/90 ring-1 ring-sky-400/40' : 'hover:bg-slate-800/40'
                         }`}
@@ -227,6 +233,7 @@ export default function ResultsGrid({ results }) {
           const isWinner = Boolean(opt.recommended)
           const isSelected = Boolean(opt.is_selected)
           const isFocused = activeFocused === opt.key
+          const isDimmed = Boolean(visualFocus && visualFocus !== opt.key)
           const isFlipped = Boolean(flippedMap[opt.key])
           const pm25Val = parsePm25(opt.aqi_risk)
           const penalty = computeDssPenalty(opt)
@@ -244,12 +251,15 @@ export default function ResultsGrid({ results }) {
           return (
             <TiltCard3D
               key={opt.key}
-              onClick={() => setFocusedMode(opt.key)}
-              onMouseEnter={() => setFocusedMode(opt.key)}
+              onClick={() => setLockedMode((prev) => (prev === opt.key ? null : opt.key))}
+              onMouseEnter={() => setHoveredMode(opt.key)}
+              onMouseLeave={() => setHoveredMode(null)}
               glowColor={isWinner ? 'rgba(16, 185, 129, 0.28)' : meta.glow}
               maxTilt={7}
               scaleOnHover={1.012}
-              className="cursor-pointer rounded-3xl"
+              className={`cursor-pointer rounded-3xl transition-opacity duration-200 ${
+                isDimmed ? 'opacity-70' : 'opacity-100'
+              }`}
             >
               <div className="perspective-1200 w-full h-full min-h-[370px]">
                 <div
