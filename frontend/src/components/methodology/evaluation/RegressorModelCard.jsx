@@ -1,4 +1,5 @@
 import { Activity, Clock, Database, Sparkles } from 'lucide-react'
+import ScrollReveal from '../../three/ScrollReveal'
 import TiltCard3D from '../../three/TiltCard3D'
 import FeatureImportanceList from './FeatureImportanceList'
 import { formatTimestamp } from './formatters'
@@ -21,7 +22,8 @@ export default function RegressorModelCard({
     accentColor === 'teal' ? 'from-teal-500 to-emerald-400' : 'from-sky-500 to-emerald-400'
 
   return (
-    <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-lg space-y-4">
+    <ScrollReveal>
+      <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-lg space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -94,6 +96,7 @@ export default function RegressorModelCard({
       </div>
 
       <FeatureImportanceList importances={modelData.feature_importances} barGradient={barGradient} />
-    </div>
+      </div>
+    </ScrollReveal>
   )
 }

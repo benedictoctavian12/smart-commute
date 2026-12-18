@@ -242,6 +242,38 @@ function MetricPillar3D({
   )
 }
 
+function WinnerHaloRing3D() {
+  const ringRef = useRef(null)
+
+  useFrame(({ clock }) => {
+    if (!ringRef.current) return
+    const t = clock.getElapsedTime()
+    const scale = 1 + ((t * 0.55) % 1) * 0.42
+    ringRef.current.scale.set(scale, scale, 1)
+    ringRef.current.material.opacity = (1 - ((t * 0.55) % 1)) * 0.6
+  })
+
+  return (
+    <mesh ref={ringRef} position={[0, 0.055, -0.5]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[1.65, 1.85, 28]} />
+      <meshBasicMaterial color="#34d399" transparent opacity={0.5} />
+    </mesh>
+  )
+}
+
+function CameraFocusController({ targetX, controlsRef }) {
+  useFrame((_, delta) => {
+    const controls = controlsRef.current
+    if (!controls || !controls.target) return
+    const desiredX = (targetX || 0) * 0.42
+    const step = Math.min(1, delta * 4.5)
+    controls.target.x += (desiredX - controls.target.x) * step
+    controls.update()
+  })
+
+  return null
+}
+
 function ModeStation3D({
   option,
   normalizedMetrics,
@@ -256,6 +288,7 @@ function ModeStation3D({
   const meta = MODE_META[option.key] || MODE_META.car
   const isWinner = Boolean(option.recommended)
   const isSelected = Boolean(option.is_selected)
+  const penalty = computeDssPenalty(option)
 
   useFrame(({ clock }) => {
     if (!vehicleRef.current) return
@@ -300,12 +333,15 @@ function ModeStation3D({
         />
       </mesh>
 
-      {/* Winner Spotlight Beam */}
+      {/* Animated Halo + Spotlight Beam on Winner */}
       {isWinner && (
-        <mesh position={[0, 2.2, -0.5]}>
-          <coneGeometry args={[1.85, 4.4, 24, 1, true]} />
-          <meshBasicMaterial color="#10b981" transparent opacity={0.11} side={2} depthWrite={false} />
-        </mesh>
+        <>
+          <WinnerHaloRing3D />
+          <mesh position={[0, 2.2, -0.5]}>
+            <coneGeometry args={[1.85, 4.4, 24, 1, true]} />
+            <meshBasicMaterial color="#10b981" transparent opacity={0.12} side={2} depthWrite={false} />
+          </mesh>
+        </>
       )}
 
       {/* Hovering Low-Poly Vehicle */}
@@ -335,12 +371,30 @@ function ModeStation3D({
         <group position={[0, 0, -0.5]}>
           <WinnerCrown3D />
           <Html position={[0, 2.8, 0]} center distanceFactor={11} occlude={false}>
-            <div className="pointer-events-none px-2.5 py-0.5 rounded-full bg-emerald-950/95 border border-emerald-400/70 text-emerald-300 font-mono text-[10px] font-bold whitespace-nowrap shadow-lg shadow-emerald-500/30 flex items-center gap-1">
+            <div className="pointer-events-none px-2.5 py-0.5 rounded-full bg-emerald-950/95 border border-emerald-400/75 text-emerald-300 font-mono text-[10px] font-bold whitespace-nowrap shadow-lg shadow-emerald-500/30 flex items-center gap-1">
               <span>DSS WINNER</span>
             </div>
           </Html>
         </group>
       )}
+
+      {/* Floating Crisp Stat Badge above each mode */}
+      <Html position={[0, 1.52, 0.7]} center distanceFactor={11.5} occlude={false}>
+        <div
+          className={`pointer-events-none px-2.5 py-1 rounded-xl border backdrop-blur-md text-center shadow-lg transition ${
+            isWinner
+              ? 'bg-emerald-950/90 border-emerald-400/65 text-emerald-200'
+              : isFocused
+                ? 'bg-slate-900/95 border-sky-400/70 text-white'
+                : 'bg-slate-950/85 border-slate-700/80 text-slate-200'
+          }`}
+        >
+          <p className="font-mono text-[10px] font-bold whitespace-nowrap">{meta.short}</p>
+          <p className="font-mono text-[10px] text-slate-300 whitespace-nowrap">
+            {formatDurationCompact(option.duration_min)} &bull; {penalty}
+          </p>
+        </div>
+      </Html>
 
       {/* 4 Interactive Metric Pillars */}
       {METRIC_CONFIG.map((metric) => {
@@ -432,6 +486,7 @@ export default function TradeOffStage3D({ results, focusedMode, onSelectMode }) 
   const [activeMetric, setActiveMetric] = useState('all')
   const [autoRotate, setAutoRotate] = useState(true)
   const [hoveredState, setHoveredState] = useState(null)
+  const controlsRef = useRef(null)
   const { containerRef, canRender3D, shouldAnimate } = use3DPerformance()
 
   const orderedOptions = useMemo(() => {
@@ -591,7 +646,10 @@ export default function TradeOffStage3D({ results, focusedMode, onSelectMode }) 
                 />
               ))}
 
+              <CameraFocusController targetX={inspectedMeta.x} controlsRef={controlsRef} />
+
               <OrbitControls
+                ref={controlsRef}
                 enableZoom={false}
                 enablePan={false}
                 minPolarAngle={Math.PI / 6}

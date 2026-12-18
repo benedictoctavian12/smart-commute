@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { fetchHealthStatus, fetchMlStatus } from '../../api/commuteApi'
+import TiltCard3D from '../three/TiltCard3D'
 
 export default function SystemStatusBar() {
   const [timeStr, setTimeStr] = useState('')
@@ -47,16 +48,21 @@ export default function SystemStatusBar() {
     : 'SYSTEM READY • SMART COMMUTE OS'
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 font-mono tracking-wider border-b border-slate-800/60 pb-3">
-      <div className="flex items-center gap-2">
+    <TiltCard3D
+      maxTilt={4}
+      scaleOnHover={1.004}
+      glowColor="rgba(56, 189, 248, 0.16)"
+      className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 font-mono tracking-wider rounded-2xl bg-slate-950/75 border border-slate-800/80 px-4 py-2.5 backdrop-blur-xl shadow-lg"
+    >
+      <div className="flex items-center gap-2" style={{ transform: 'translateZ(12px)' }}>
         <span
           className={`w-2 h-2 rounded-full animate-pulse ${
             health && !isHealthy ? 'bg-amber-400' : 'bg-emerald-400'
           }`}
         />
-        <span className="text-slate-300">{healthLabel}</span>
+        <span className="text-slate-200">{healthLabel}</span>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3" style={{ transform: 'translateZ(14px)' }}>
         <span
           className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] ${
             mlStatus
@@ -71,11 +77,11 @@ export default function SystemStatusBar() {
           />
           {mlBadgeText}
         </span>
-        <span className="text-slate-400">{timeStr || '00:00:00'} WIB</span>
+        <span className="text-slate-300">{timeStr || '00:00:00'} WIB</span>
         <span className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-[11px] text-sky-400">
           v2.4 Core
         </span>
       </div>
-    </div>
+    </TiltCard3D>
   )
 }

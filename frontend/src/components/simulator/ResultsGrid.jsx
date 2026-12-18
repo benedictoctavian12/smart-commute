@@ -1,10 +1,12 @@
 import React, { Suspense, useMemo, useState } from 'react'
-import { Bike, Car, Crown, RotateCw, TrainFront, Wind } from 'lucide-react'
+import { BarChart3, Bike, Car, Crown, RotateCw, TrainFront, Wind } from 'lucide-react'
+import ScrollReveal from '../three/ScrollReveal'
 import TiltCard3D from '../three/TiltCard3D'
 import {
   MODE_META,
   MODE_ORDER,
   computeDssPenalty,
+  formatDurationCompact,
   parsePm25,
 } from '../three/tradeOffUtils'
 
@@ -40,6 +42,15 @@ export default function ResultsGrid({ results }) {
   const selectedOption = orderedResults.find((opt) => opt.is_selected) || orderedResults[0]
   const winnerOption = orderedResults.find((opt) => opt.recommended) || orderedResults[0]
   const activeFocused = focusedMode || winnerOption?.key || selectedOption?.key
+
+  const maxDuration = Math.max(...orderedResults.map((o) => Number(o.duration_min) || 1), 1)
+  const maxCo2 = Math.max(...orderedResults.map((o) => Number(o.co2_grams) || 1), 1)
+  const maxPm25 = Math.max(...orderedResults.map((o) => parsePm25(o.aqi_risk) || 1), 1)
+
+  const minDuration = Math.min(...orderedResults.map((o) => Number(o.duration_min) || 0))
+  const minLate = Math.min(...orderedResults.map((o) => Number(o.p_late) || 0))
+  const minCo2 = Math.min(...orderedResults.map((o) => Number(o.co2_grams) || 0))
+  const minPm25 = Math.min(...orderedResults.map((o) => parsePm25(o.aqi_risk) || 0))
 
   const getLateBadge = (prob) => {
     if (prob < 0.2) return 'text-emerald-300 bg-emerald-500/15 border-emerald-400/30'
@@ -92,6 +103,122 @@ export default function ResultsGrid({ results }) {
           onSelectMode={(modeKey) => setFocusedMode(modeKey)}
         />
       </Suspense>
+
+      {/* Layered 3D Trade-Off Comparison Bars */}
+      <ScrollReveal>
+        <TiltCard3D
+          maxTilt={3}
+          scaleOnHover={1.004}
+          glowColor="rgba(56, 189, 248, 0.16)"
+          className="p-5 rounded-3xl bg-slate-950/80 border border-slate-800/90 backdrop-blur-xl shadow-xl space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2" style={{ transform: 'translateZ(12px)' }}>
+            <div className="flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-sky-400" />
+              <h3 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
+                Matriks Perbandingan Trade-Off (Lebih Pendek = Lebih Baik)
+              </h3>
+            </div>
+            <span className="text-[11px] font-mono text-slate-400">
+              Hover baris untuk fokus kamera 3D
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5" style={{ transform: 'translateZ(16px)' }}>
+            {[
+              {
+                title: 'Waktu Tempuh',
+                barColor: 'from-sky-500 to-cyan-300',
+                rows: orderedResults.map((opt) => ({
+                  key: opt.key,
+                  label: MODE_META[opt.key]?.short || opt.mode,
+                  pct: (Number(opt.duration_min || 0) / maxDuration) * 100,
+                  valueText: formatDurationCompact(opt.duration_min),
+                  isBest: Number(opt.duration_min) === minDuration,
+                })),
+              },
+              {
+                title: 'Risiko Telat',
+                barColor: 'from-rose-500 to-amber-300',
+                rows: orderedResults.map((opt) => ({
+                  key: opt.key,
+                  label: MODE_META[opt.key]?.short || opt.mode,
+                  pct: Math.min(100, Number(opt.p_late || 0) * 100),
+                  valueText: `${Math.round(Number(opt.p_late || 0) * 100)}%`,
+                  isBest: Number(opt.p_late) === minLate,
+                })),
+              },
+              {
+                title: 'Emisi CO₂',
+                barColor: 'from-amber-500 to-yellow-300',
+                rows: orderedResults.map((opt) => ({
+                  key: opt.key,
+                  label: MODE_META[opt.key]?.short || opt.mode,
+                  pct: (Number(opt.co2_grams || 0) / maxCo2) * 100,
+                  valueText:
+                    opt.co2_grams > 1000
+                      ? `${(opt.co2_grams / 1000).toFixed(1)} kg`
+                      : `${Math.round(opt.co2_grams)} g`,
+                  isBest: Number(opt.co2_grams) === minCo2,
+                })),
+              },
+              {
+                title: 'Paparan PM2.5',
+                barColor: 'from-violet-500 to-fuchsia-300',
+                rows: orderedResults.map((opt) => {
+                  const pm = parsePm25(opt.aqi_risk)
+                  return {
+                    key: opt.key,
+                    label: MODE_META[opt.key]?.short || opt.mode,
+                    pct: (pm / maxPm25) * 100,
+                    valueText: `${pm.toFixed(1)} µg/m³`,
+                    isBest: pm === minPm25,
+                  }
+                }),
+              },
+            ].map((group) => (
+              <div
+                key={group.title}
+                className="p-3.5 rounded-2xl bg-slate-900/75 border border-slate-800/80 space-y-2.5"
+              >
+                <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-300">
+                  {group.title}
+                </p>
+                <div className="space-y-2">
+                  {group.rows.map((row) => {
+                    const isActive = activeFocused === row.key
+                    return (
+                      <div
+                        key={row.key}
+                        onMouseEnter={() => setFocusedMode(row.key)}
+                        onClick={() => setFocusedMode(row.key)}
+                        className={`p-1.5 rounded-lg transition cursor-pointer ${
+                          isActive ? 'bg-slate-800/90 ring-1 ring-sky-400/40' : 'hover:bg-slate-800/40'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-[11px] font-mono mb-1">
+                          <span className={row.isBest ? 'text-emerald-300 font-bold' : 'text-slate-300'}>
+                            {row.label}
+                          </span>
+                          <span className={row.isBest ? 'text-emerald-300 font-bold' : 'text-slate-400'}>
+                            {row.valueText}
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-slate-950 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full bg-gradient-to-r ${group.barColor} transition-all duration-500`}
+                            style={{ width: `${Math.max(8, Math.min(100, row.pct))}%` }}
+                          />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </TiltCard3D>
+      </ScrollReveal>
 
       {/* 3 Kartu Perbandingan Moda dengan 3D Tilt & Perspective Flip */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

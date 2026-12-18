@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react'
+
 const FEATURE_LABELS = {
   precipitation_mm: 'Precipitation (mm)',
   is_rush_hour: 'Rush Hour Indicator',
@@ -17,7 +19,35 @@ const FEATURE_LABELS = {
   driver_skill_code: 'Driver Skill Persona',
 }
 
+function prefersReducedMotion() {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  )
+}
+
 export default function FeatureImportanceList({ importances, barGradient = 'from-sky-500 to-emerald-400' }) {
+  const containerRef = useRef(null)
+  const [inView, setInView] = useState(() => prefersReducedMotion())
+
+  useEffect(() => {
+    if (inView) return undefined
+    const el = containerRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setInView(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.15 }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [inView])
+
   const entries = importances
     ? Object.entries(importances)
         .sort((a, b) => b[1] - a[1])
@@ -27,7 +57,7 @@ export default function FeatureImportanceList({ importances, barGradient = 'from
   if (entries.length === 0) return null
 
   return (
-    <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/90 space-y-3">
+    <div ref={containerRef} className="p-4 rounded-xl bg-slate-950/70 border border-slate-800/90 space-y-3">
       <div className="flex items-center justify-between">
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
           Top Learned Feature Importances
@@ -35,9 +65,9 @@ export default function FeatureImportanceList({ importances, barGradient = 'from
         <span className="text-[11px] font-mono text-slate-500">Weight (%)</span>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {entries.map(([key, weight]) => {
+        {entries.map(([key, weight], idx) => {
           const pct = Math.max(0, Math.min(100, Number(weight) * 100))
-          const barWidth = Math.max(4, pct)
+          const barWidth = inView ? Math.max(4, pct) : 0
           return (
             <div
               key={key}
@@ -51,8 +81,11 @@ export default function FeatureImportanceList({ importances, barGradient = 'from
               </div>
               <div className="relative w-full h-2.5 rounded-full bg-slate-950 overflow-hidden border border-slate-800/90 shadow-inner">
                 <div
-                  className={`h-full rounded-full bg-gradient-to-r ${barGradient} transition-all duration-500 shadow-[0_0_12px_rgba(56,189,248,0.45)]`}
-                  style={{ width: `${barWidth}%` }}
+                  className={`h-full rounded-full bg-gradient-to-r ${barGradient} transition-all duration-700 ease-out shadow-[0_0_12px_rgba(56,189,248,0.45)]`}
+                  style={{
+                    width: `${barWidth}%`,
+                    transitionDelay: `${idx * 65}ms`,
+                  }}
                 />
               </div>
             </div>

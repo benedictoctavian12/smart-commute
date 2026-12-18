@@ -1,4 +1,5 @@
 import { Clock, Database, ShieldCheck, Target } from 'lucide-react'
+import ScrollReveal from '../../three/ScrollReveal'
 import TiltCard3D from '../../three/TiltCard3D'
 import FeatureImportanceList from './FeatureImportanceList'
 import { formatTimestamp } from './formatters'
@@ -12,7 +13,8 @@ export default function ClassifierModelCard({ title, badgeText, modelData }) {
   const rocAuc = Number(modelData.roc_auc || 0)
 
   return (
-    <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-lg space-y-4">
+    <ScrollReveal>
+      <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-lg space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -84,6 +86,7 @@ export default function ClassifierModelCard({ title, badgeText, modelData }) {
         importances={modelData.feature_importances}
         barGradient="from-amber-500 to-rose-400"
       />
-    </div>
+      </div>
+    </ScrollReveal>
   )
 }

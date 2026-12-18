@@ -38,7 +38,7 @@ const MODULES = [
   },
 ]
 
-export default function ModuleGrid({ onStart }) {
+export default function ModuleGrid({ onStart, onNavigateMethodology }) {
   const [hoveredId, setHoveredId] = useState(null)
 
   return (
@@ -46,11 +46,13 @@ export default function ModuleGrid({ onStart }) {
       {MODULES.map((mod) => {
         const isHovered = hoveredId === mod.id
         const IconComp = mod.Icon
+        const handleClick =
+          mod.id === '03' && onNavigateMethodology ? onNavigateMethodology : onStart
 
         return (
           <TiltCard3D
             key={mod.id}
-            onClick={onStart}
+            onClick={handleClick}
             onMouseEnter={() => setHoveredId(mod.id)}
             onMouseLeave={() => setHoveredId(null)}
             glowColor={mod.glow}
@@ -109,7 +111,7 @@ export default function ModuleGrid({ onStart }) {
             >
               <span>{mod.pill}</span>
               <span className={`${mod.tagColor} opacity-80 group-hover:opacity-100`}>
-                Buka Studio &rarr;
+                {mod.id === '03' ? 'Lihat Metodologi' : 'Buka Simulasi'} &rarr;
               </span>
             </div>
           </TiltCard3D>

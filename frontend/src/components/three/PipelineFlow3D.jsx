@@ -53,6 +53,25 @@ const PIPELINE_STAGES = [
   },
 ]
 
+function ActivePulseRing3D({ color }) {
+  const ringRef = useRef(null)
+
+  useFrame(({ clock }) => {
+    if (!ringRef.current) return
+    const p = (clock.getElapsedTime() * 0.7) % 1
+    const s = 1 + p * 0.45
+    ringRef.current.scale.set(s, s, 1)
+    ringRef.current.material.opacity = (1 - p) * 0.75
+  })
+
+  return (
+    <mesh ref={ringRef} position={[0, -1.24, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[0.92, 1.05, 24]} />
+      <meshBasicMaterial color={color} transparent opacity={0.65} />
+    </mesh>
+  )
+}
+
 function NodeGeometry({ stageId, color, isActive }) {
   const groupRef = useRef(null)
   const secondaryRef = useRef(null)
@@ -251,13 +270,22 @@ function PipelineFallback({ activeId, onSelect }) {
 
 export default function PipelineFlow3D({ mlStatus }) {
   const [activeId, setActiveId] = useState('ml')
+  const [hoveredId, setHoveredId] = useState(null)
   const { containerRef, canRender3D, shouldAnimate } = use3DPerformance()
 
-  const activeStage = PIPELINE_STAGES.find((s) => s.id === activeId) || PIPELINE_STAGES[2]
+  const inspectedId = hoveredId || activeId
+  const activeStage = PIPELINE_STAGES.find((s) => s.id === inspectedId) || PIPELINE_STAGES[2]
 
   const congestionAcc = mlStatus?.models?.congestion?.accuracy_pct ?? mlStatus?.accuracy_pct
   const aqAcc = mlStatus?.models?.air_quality?.accuracy_pct
   const delayAcc = mlStatus?.models?.delay_risk?.accuracy_pct
+
+  const stageBadges = {
+    osrm: 'OSRM • BRouter • Open-Meteo',
+    markov: 'Matriks A (3×3) & Emisi B',
+    ml: `RF ${congestionAcc !== undefined ? Number(congestionAcc).toFixed(1) : '98.4'}% • GBR ${aqAcc !== undefined ? Number(aqAcc).toFixed(1) : '99.6'}% • Clf ${delayAcc !== undefined ? Number(delayAcc).toFixed(1) : '97.6'}%`,
+    dss: 'min(0.65·P(Late) + 0.35·CO₂)',
+  }
 
   return (
     <div
@@ -278,12 +306,14 @@ export default function PipelineFlow3D({ mlStatus }) {
 
         <div className="flex flex-wrap items-center gap-1.5">
           {PIPELINE_STAGES.map((stage) => {
-            const active = activeId === stage.id
+            const active = inspectedId === stage.id
             return (
               <button
                 type="button"
                 key={stage.id}
                 onClick={() => setActiveId(stage.id)}
+                onMouseEnter={() => setHoveredId(stage.id)}
+                onMouseLeave={() => setHoveredId(null)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold border transition cursor-pointer ${
                   active
                     ? 'bg-slate-800 text-white border-sky-400/60'
@@ -299,10 +329,10 @@ export default function PipelineFlow3D({ mlStatus }) {
 
       {/* 3D Pipeline Canvas */}
       {!canRender3D ? (
-        <PipelineFallback activeId={activeId} onSelect={setActiveId} />
+        <PipelineFallback activeId={inspectedId} onSelect={setActiveId} />
       ) : (
-        <SceneErrorBoundary fallback={<PipelineFallback activeId={activeId} onSelect={setActiveId} />}>
-          <div className="relative h-[270px] sm:h-[310px] w-full">
+        <SceneErrorBoundary fallback={<PipelineFallback activeId={inspectedId} onSelect={setActiveId} />}>
+          <div className="relative h-[280px] sm:h-[320px] w-full">
             <Canvas
               dpr={[1, 1.5]}
               shadows={false}
@@ -323,14 +353,20 @@ export default function PipelineFlow3D({ mlStatus }) {
               <PipelineConduitsAndPackets />
 
               {PIPELINE_STAGES.map((stage) => {
-                const isActive = activeId === stage.id
+                const isActive = inspectedId === stage.id
+                const isHoveredNode = hoveredId === stage.id
                 return (
                   <group
                     key={stage.id}
                     position={[stage.x, 0.85, 0]}
                     onPointerOver={(e) => {
                       e.stopPropagation()
+                      setHoveredId(stage.id)
                       setActiveId(stage.id)
+                    }}
+                    onPointerOut={(e) => {
+                      e.stopPropagation()
+                      setHoveredId(null)
                     }}
                     onClick={(e) => {
                       e.stopPropagation()
@@ -347,7 +383,23 @@ export default function PipelineFlow3D({ mlStatus }) {
                       />
                     </mesh>
 
+                    {isActive && <ActivePulseRing3D color={stage.color} />}
+
                     <NodeGeometry stageId={stage.id} color={stage.color} isActive={isActive} />
+
+                    {/* Compact Hover Tooltip above node */}
+                    {isHoveredNode && (
+                      <Html position={[0, 1.35, 0]} center distanceFactor={10} occlude={false}>
+                        <div className="pointer-events-none px-3 py-1.5 rounded-xl bg-slate-950/95 border border-sky-400/70 shadow-xl text-center backdrop-blur-md">
+                          <p className="font-mono text-[10px] font-bold text-white whitespace-nowrap">
+                            {stage.title}
+                          </p>
+                          <p className="font-mono text-[9px] whitespace-nowrap mt-0.5" style={{ color: stage.color }}>
+                            {stageBadges[stage.id]}
+                          </p>
+                        </div>
+                      </Html>
+                    )}
 
                     <Html position={[0, -1.05, 0]} center distanceFactor={10} occlude={false}>
                       <div

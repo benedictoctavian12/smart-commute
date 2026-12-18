@@ -343,7 +343,82 @@ function HighwayCorridors() {
   )
 }
 
-function ParallaxCameraRig({ pointerRef }) {
+function ElevatedRoutePulses() {
+  const pulseRef = useRef(null)
+  const dummy = useMemo(() => new THREE.Object3D(), [])
+
+  const { curves, tubeGeos } = useMemo(() => {
+    const arc1 = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-15, 2.8, 7),
+      new THREE.Vector3(-5, 5.2, 2),
+      new THREE.Vector3(4, 4.8, -3),
+      new THREE.Vector3(15, 2.6, -8),
+    ])
+    const arc2 = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-14, 3.2, -9),
+      new THREE.Vector3(-4, 5.6, -1),
+      new THREE.Vector3(5, 5.0, 4),
+      new THREE.Vector3(14, 2.9, 9),
+    ])
+    const list = [arc1, arc2]
+    const geos = list.map((c) => new THREE.TubeGeometry(c, 40, 0.03, 5, false))
+    return { curves: list, tubeGeos: geos }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      tubeGeos.forEach((g) => g.dispose())
+    }
+  }, [tubeGeos])
+
+  const count = 24
+  useEffect(() => {
+    const mesh = pulseRef.current
+    if (!mesh) return
+    const col = new THREE.Color()
+    for (let i = 0; i < count; i++) {
+      col.set(i % 2 === 0 ? '#38bdf8' : '#a5b4fc')
+      mesh.setColorAt(i, col)
+    }
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+  }, [])
+
+  useFrame(({ clock }) => {
+    const mesh = pulseRef.current
+    if (!mesh) return
+    const t = clock.getElapsedTime()
+    for (let i = 0; i < count; i++) {
+      const cIdx = i % curves.length
+      const u = (t * 0.16 + i / count) % 1
+      const pt = curves[cIdx].getPointAt(u)
+      dummy.position.copy(pt)
+      dummy.scale.setScalar(0.11)
+      dummy.updateMatrix()
+      mesh.setMatrixAt(i, dummy.matrix)
+    }
+    mesh.instanceMatrix.needsUpdate = true
+  })
+
+  return (
+    <group>
+      {tubeGeos.map((geo, idx) => (
+        <mesh key={idx} geometry={geo}>
+          <meshBasicMaterial
+            color={idx === 0 ? '#0ea5e9' : '#818cf8'}
+            transparent
+            opacity={0.26}
+          />
+        </mesh>
+      ))}
+      <instancedMesh ref={pulseRef} args={[null, null, count]}>
+        <sphereGeometry args={[1, 8, 8]} />
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+    </group>
+  )
+}
+
+function ParallaxCameraRig({ pointerRef, scrollRef }) {
   const targetLook = useMemo(() => new THREE.Vector3(0, 1.4, 0), [])
 
   useFrame((state) => {
@@ -351,13 +426,16 @@ function ParallaxCameraRig({ pointerRef }) {
     const t = state.clock.getElapsedTime()
     const px = pointerRef.current.x
     const py = pointerRef.current.y
-    const desiredX = 14.5 + px * 2.8 + Math.sin(t * 0.22) * 0.9
-    const desiredY = 10.6 - py * 1.4 + Math.cos(t * 0.18) * 0.35
-    const desiredZ = 14.5 - px * 2.2 + Math.cos(t * 0.22) * 0.9
+    const sp = scrollRef.current
+
+    const desiredX = 14.5 + px * 2.8 - sp * 1.8 + Math.sin(t * 0.22) * 0.9
+    const desiredY = 10.6 - py * 1.4 + sp * 4.4 + Math.cos(t * 0.18) * 0.35
+    const desiredZ = 14.5 - px * 2.2 + sp * 3.6 + Math.cos(t * 0.22) * 0.9
 
     cam.position.x += (desiredX - cam.position.x) * 0.045
     cam.position.y += (desiredY - cam.position.y) * 0.045
     cam.position.z += (desiredZ - cam.position.z) * 0.045
+    targetLook.set(0, 1.4 - sp * 1.1, 0)
     cam.lookAt(targetLook)
   })
 
@@ -385,6 +463,7 @@ function StaticCssCityFallback() {
 
 export default function HeroCityScene({ paused = false, className = '' }) {
   const pointerRef = useRef({ x: 0, y: 0 })
+  const scrollRef = useRef(0)
   const { containerRef, canRender3D, shouldAnimate } = use3DPerformance({
     forceStatic: paused,
   })
@@ -397,8 +476,17 @@ export default function HeroCityScene({ paused = false, className = '' }) {
       pointerRef.current.x = Math.max(-1, Math.min(1, nx))
       pointerRef.current.y = Math.max(-1, Math.min(1, ny))
     }
+    const handleScroll = () => {
+      const h = Math.max(1, window.innerHeight)
+      scrollRef.current = Math.min(1, Math.max(0, window.scrollY / h))
+    }
+    handleScroll()
     window.addEventListener('pointermove', handlePointerMove, { passive: true })
-    return () => window.removeEventListener('pointermove', handlePointerMove)
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('scroll', handleScroll)
+    }
   }, [canRender3D])
 
   return (
@@ -427,8 +515,9 @@ export default function HeroCityScene({ paused = false, className = '' }) {
             <InstancedCitySkyline />
             <MonasLandmark />
             <ElevatedKrlRail />
+            <ElevatedRoutePulses />
             <TrafficFlowParticles />
-            <ParallaxCameraRig pointerRef={pointerRef} />
+            <ParallaxCameraRig pointerRef={pointerRef} scrollRef={scrollRef} />
           </Canvas>
         </SceneErrorBoundary>
       )}

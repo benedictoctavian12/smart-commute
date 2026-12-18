@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Sparkles } from 'lucide-react'
+import { ChevronDown, Sparkles } from 'lucide-react'
 
 export default function WelcomeHero({ onStart }) {
   const [stage, setStage] = useState(0)
@@ -82,6 +82,23 @@ export default function WelcomeHero({ onStart }) {
           GitHub Repository
         </a>
       </div>
+
+      {/* 4. Animated Scroll Cue */}
+      <button
+        type="button"
+        onClick={onStart}
+        className={`mt-8 group flex flex-col items-center gap-1.5 text-[11px] font-mono text-slate-400 hover:text-sky-300 transition-all duration-700 cursor-pointer ${
+          stage >= 3 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'
+        }`}
+      >
+        <span className="w-5 h-8 rounded-full border border-slate-700/90 bg-slate-950/70 flex items-start justify-center p-1 group-hover:border-sky-400/60 transition-colors">
+          <span className="w-1 h-2 rounded-full bg-sky-400 animate-bounce" />
+        </span>
+        <span className="inline-flex items-center gap-1 tracking-wider uppercase text-[10px]">
+          Scroll ke Simulasi
+          <ChevronDown className="w-3 h-3 group-hover:translate-y-0.5 transition-transform" />
+        </span>
+      </button>
     </div>
   )
 }

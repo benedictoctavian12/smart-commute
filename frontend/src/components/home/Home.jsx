@@ -6,7 +6,7 @@ import ModuleGrid from './ModuleGrid'
 
 const HeroCityScene = React.lazy(() => import('../three/HeroCityScene'))
 
-export default function Home({ onStart }) {
+export default function Home({ onStart, onNavigateMethodology }) {
   const [paused3D, setPaused3D] = useState(false)
 
   return (
@@ -54,7 +54,7 @@ export default function Home({ onStart }) {
 
         <WelcomeHero onStart={onStart} />
 
-        <ModuleGrid onStart={onStart} />
+        <ModuleGrid onStart={onStart} onNavigateMethodology={onNavigateMethodology} />
       </div>
     </div>
   )
