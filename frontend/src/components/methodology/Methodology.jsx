@@ -1,10 +1,9 @@
-import React, { Suspense, useState } from 'react'
+import { useState } from 'react'
 import { Radar } from 'lucide-react'
+import PipelineFlow3D from '../three/PipelineFlow3D'
 import MarkovSection from './MarkovSection'
 import HmmSection from './HmmSection'
 import EvaluationSteps from './EvaluationSteps'
-
-const PipelineFlow3D = React.lazy(() => import('../three/PipelineFlow3D'))
 
 export default function Methodology() {
   const [sharedMlStatus, setSharedMlStatus] = useState(null)
@@ -21,26 +20,21 @@ export default function Methodology() {
             Metodologi Kecerdasan Buatan &amp; Probabilitas
           </h2>
           <p className="text-sm text-slate-400 mt-1.5">
-            Aliran komputasi real-time dan landasan teori matematis engine Smart Commute DSS.
+            Evaluasi langsung model ML, alur pipeline komputasi, dan landasan teori probabilitas Smart Commute DSS.
           </p>
         </div>
       </div>
 
-      {/* 3D Interactive Neural & Pipeline Flow */}
-      <Suspense
-        fallback={
-          <div className="h-[340px] rounded-3xl bg-slate-950/80 border border-slate-800 animate-pulse flex items-center justify-center text-xs font-mono text-slate-400">
-            Memuat Pipeline 3D Hybrid AI...
-          </div>
-        }
-      >
-        <PipelineFlow3D mlStatus={sharedMlStatus} />
-      </Suspense>
+      {/* 1. Paling Atas: Retrain All Models Now & Live Evaluation */}
+      <EvaluationSteps onStatusLoaded={setSharedMlStatus} />
 
+      {/* 2. Diagram Alur Pipeline AI (2D SVG Interaktif) */}
+      <PipelineFlow3D mlStatus={sharedMlStatus} />
+
+      {/* 3. Landasan Teori Markov & HMM */}
       <div className="space-y-6">
         <MarkovSection />
         <HmmSection />
-        <EvaluationSteps onStatusLoaded={setSharedMlStatus} />
       </div>
     </div>
   )

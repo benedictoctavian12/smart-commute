@@ -81,6 +81,42 @@ export default function CommuteMap(props) {
         loading={loading}
       />
 
+      {/* 1b. Strip Status Pinpoint di LUAR frame peta (anti bertabrakan dengan RoutePills) */}
+      {isPicking && (
+        <div
+          className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border shadow-lg transition-colors ${
+            isPickingOrigin
+              ? 'bg-sky-950/90 border-sky-400/70'
+              : 'bg-rose-950/90 border-rose-400/70'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className={`p-1.5 rounded-lg border shrink-0 ${
+                isPickingOrigin
+                  ? 'bg-sky-500/20 text-sky-300 border-sky-400/50'
+                  : 'bg-rose-500/20 text-rose-300 border-rose-400/50'
+              }`}
+            >
+              <MapPin className="w-4 h-4 animate-bounce" />
+            </span>
+            <p className="text-xs sm:text-sm font-semibold text-white truncate">
+              {isPickingOrigin
+                ? 'Mode Pilih Titik Asal — klik area peta di bawah untuk meletakkan pin A'
+                : 'Mode Pilih Titik Tujuan — klik area peta di bawah untuk meletakkan pin B'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPickingTarget && setPickingTarget(null)}
+            className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-100 text-xs font-semibold border border-slate-700 shrink-0 transition cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+            Batal
+          </button>
+        </div>
+      )}
+
       {/* 2. Kanvas Peta Leaflet */}
       <div
         className={`relative w-full h-[540px] lg:h-[620px] rounded-2xl overflow-hidden border shadow-2xl bg-slate-950 transition-colors ${
@@ -91,36 +127,6 @@ export default function CommuteMap(props) {
             : 'border-slate-800'
         }`}
       >
-        {/* Floating Instruction Banner saat mode Pinpoint aktif */}
-        {isPicking && (
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] w-[calc(100%-1.5rem)] max-w-xl flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl shadow-2xl backdrop-blur-xl border animate-in fade-in duration-200 bg-slate-950/95 border-slate-700">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span
-                className={`p-1.5 rounded-lg border shrink-0 ${
-                  isPickingOrigin
-                    ? 'bg-sky-500/20 text-sky-300 border-sky-400/50'
-                    : 'bg-rose-500/20 text-rose-300 border-rose-400/50'
-                }`}
-              >
-                <MapPin className="w-4 h-4 animate-bounce" />
-              </span>
-              <p className="text-xs sm:text-sm font-semibold text-white truncate">
-                {isPickingOrigin
-                  ? 'Mode Pilih Titik Asal — klik peta untuk meletakkan pin'
-                  : 'Mode Pilih Titik Tujuan — klik peta untuk meletakkan pin'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPickingTarget && setPickingTarget(null)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 shrink-0 transition cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-              Batal
-            </button>
-          </div>
-        )}
-
         <MapContainer
           center={originCoords || [-6.1754, 106.8272]}
           zoom={12}
@@ -147,15 +153,16 @@ export default function CommuteMap(props) {
           />
         </MapContainer>
 
-        {/* 3. Floating Route Pills */}
+        {/* 3. Floating Route Pills (redup & nonaktif sementara saat memilih pin) */}
         <RoutePills
           routesPreview={routesPreview}
           selectedRouteId={selectedRouteId}
           onSelectRoute={onSelectRoute}
+          disabled={isPicking}
         />
 
         {/* 4. Legend Mini */}
-        <div className="absolute bottom-3 left-3 z-[1000] bg-slate-950/85 backdrop-blur-md border border-slate-800 px-3 py-1 rounded-lg text-[11px] text-slate-400 flex flex-wrap items-center gap-3">
+        <div className="absolute bottom-3 left-3 z-[1000] bg-slate-950/90 border border-slate-800 px-3 py-1 rounded-lg text-[11px] text-slate-400 flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500" /> Rel Kereta / Subway</span>
           <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-sky-400" /> Akses / Jalan Raya</span>
           <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400 border border-white" /> Stasiun Transit</span>

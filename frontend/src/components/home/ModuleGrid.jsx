@@ -57,7 +57,7 @@ export default function ModuleGrid({ onStart, onNavigateMethodology }) {
             onMouseLeave={() => setHoveredId(null)}
             glowColor={mod.glow}
             maxTilt={11}
-            className={`group p-5 rounded-2xl bg-slate-950/78 hover:bg-slate-900/90 border border-slate-800/90 ${mod.hoverBorder} transition-colors cursor-pointer backdrop-blur-xl shadow-2xl`}
+            className={`group p-5 rounded-2xl bg-slate-950/90 hover:bg-slate-900/95 border border-slate-800/90 ${mod.hoverBorder} transition-colors cursor-pointer shadow-2xl`}
           >
             <div className="flex items-center justify-between mb-3" style={{ transformStyle: 'preserve-3d' }}>
               {/* Floating 3D Icon Pod on Z-axis */}

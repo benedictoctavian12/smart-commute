@@ -8,7 +8,7 @@ export default function HmmSection() {
         maxTilt={4}
         scaleOnHover={1.005}
         glowColor="rgba(129, 140, 248, 0.18)"
-        className="p-6 rounded-2xl bg-slate-900/70 backdrop-blur-xl border border-slate-800/90 space-y-4 shadow-xl"
+        className="p-6 rounded-2xl bg-slate-900/95 border border-slate-800/90 space-y-4 shadow-xl"
       >
         <div className="flex items-center gap-2" style={{ transform: 'translateZ(14px)' }}>
           <span className="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 font-mono text-xs font-bold border border-indigo-500/20">

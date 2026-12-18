@@ -35,7 +35,7 @@ export default function TelemetryBanner({ summary }) {
         maxTilt={3}
         scaleOnHover={1.003}
         glowColor="rgba(52, 211, 153, 0.16)"
-        className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-slate-950/80 border border-slate-800/90 backdrop-blur-xl text-xs font-mono shadow-lg"
+        className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-slate-950/90 border border-slate-800/90 text-xs font-mono shadow-lg"
       >
         <div className="flex items-center gap-2 text-emerald-400" style={{ transform: 'translateZ(10px)' }}>
           <span className="relative flex h-2.5 w-2.5">
@@ -65,7 +65,7 @@ export default function TelemetryBanner({ summary }) {
         <TiltCard3D
           maxTilt={7}
           glowColor="rgba(56, 189, 248, 0.22)"
-          className="p-4 rounded-2xl bg-slate-900/75 border border-slate-800/90 backdrop-blur-xl shadow-xl"
+          className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 shadow-xl"
         >
           <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold" style={{ transform: 'translateZ(10px)' }}>
             <span>Jarak Rute (OSRM)</span>
@@ -82,7 +82,7 @@ export default function TelemetryBanner({ summary }) {
         <TiltCard3D
           maxTilt={7}
           glowColor="rgba(129, 140, 248, 0.22)"
-          className="p-4 rounded-2xl bg-slate-900/75 border border-slate-800/90 backdrop-blur-xl shadow-xl"
+          className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 shadow-xl"
         >
           <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold" style={{ transform: 'translateZ(10px)' }}>
             <span>Keberangkatan</span>
@@ -99,7 +99,7 @@ export default function TelemetryBanner({ summary }) {
         <TiltCard3D
           maxTilt={7}
           glowColor="rgba(251, 191, 36, 0.22)"
-          className="p-4 rounded-2xl bg-slate-900/75 border border-slate-800/90 backdrop-blur-xl shadow-xl"
+          className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 shadow-xl"
         >
           <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold" style={{ transform: 'translateZ(10px)' }}>
             <span>Cuaca Satelit Live</span>
@@ -116,7 +116,7 @@ export default function TelemetryBanner({ summary }) {
         <TiltCard3D
           maxTilt={7}
           glowColor={isMacet ? 'rgba(251, 113, 133, 0.24)' : 'rgba(52, 211, 153, 0.24)'}
-          className="p-4 rounded-2xl bg-slate-900/75 border border-slate-800/90 backdrop-blur-xl shadow-xl"
+          className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 shadow-xl"
         >
           <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400 font-semibold" style={{ transform: 'translateZ(10px)' }}>
             <span>Kondisi Koridor</span>
@@ -148,7 +148,7 @@ export default function TelemetryBanner({ summary }) {
           maxTilt={4}
           scaleOnHover={1.005}
           glowColor="rgba(56, 189, 248, 0.2)"
-          className="bg-gradient-to-r from-sky-950/60 via-slate-900/90 to-slate-950/90 border border-sky-500/35 rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 backdrop-blur-xl shadow-xl"
+          className="bg-gradient-to-r from-sky-950/75 via-slate-900 to-slate-950 border border-sky-500/35 rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shadow-xl"
         >
           <div className="flex items-start gap-3" style={{ transform: 'translateZ(14px)' }}>
             <div className="p-2.5 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-300 shrink-0">

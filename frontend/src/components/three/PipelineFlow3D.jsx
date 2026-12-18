@@ -74,9 +74,9 @@ export default function PipelineFlow3D({ mlStatus }) {
 
   return (
     <ScrollReveal>
-      <div className="relative rounded-3xl bg-slate-950/85 border border-slate-800/90 shadow-2xl overflow-hidden">
+      <div className="relative rounded-3xl bg-slate-950/95 border border-slate-800/90 shadow-2xl overflow-hidden">
         {/* Top Mission Control Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-800/80 bg-slate-950">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-indigo-300 font-mono text-[11px] font-bold">
               <Cpu className="w-3.5 h-3.5 text-indigo-400" />
@@ -177,7 +177,7 @@ export default function PipelineFlow3D({ mlStatus }) {
                   onClick={() => setSelectedId(stage.id)}
                   onMouseEnter={() => setHoveredId(stage.id)}
                   onMouseLeave={() => setHoveredId(null)}
-                  className={`group relative text-left p-4 rounded-2xl border backdrop-blur-xl transition-all duration-300 cursor-pointer ${
+                  className={`group relative text-left p-4 rounded-2xl border transition-all duration-300 cursor-pointer ${
                     isDimmed ? 'opacity-55 scale-[0.98]' : 'opacity-100'
                   } ${
                     isActive
@@ -215,7 +215,7 @@ export default function PipelineFlow3D({ mlStatus }) {
         </div>
 
         {/* Mission Control Stage Inspector */}
-        <div className="px-5 py-4 border-t border-slate-800/80 bg-slate-950/90 backdrop-blur-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="px-5 py-4 border-t border-slate-800/80 bg-slate-950 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
               <span

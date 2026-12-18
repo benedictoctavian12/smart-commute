@@ -59,8 +59,7 @@ export default function EvaluationSteps({ onStatusLoaded }) {
 
   return (
     <div className="space-y-6">
-      <JointLikelihoodCard />
-      <div className="relative overflow-hidden p-6 rounded-2xl bg-slate-900/70 backdrop-blur-md border border-slate-800 shadow-xl space-y-6">
+      <div className="relative overflow-hidden p-6 rounded-2xl bg-slate-900/95 border border-slate-800 shadow-xl space-y-6">
         <div className="absolute -top-24 -right-24 w-64 h-64 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
           <div className="space-y-1">
@@ -176,6 +175,7 @@ export default function EvaluationSteps({ onStatusLoaded }) {
           </div>
         )}
       </div>
+      <JointLikelihoodCard />
     </div>
   )
 }

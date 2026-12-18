@@ -1,7 +1,7 @@
 import { createContext } from 'react'
 
 export const LiteModeContext = createContext({
-  liteMode: false,
+  liteMode: true,
   setLiteMode: () => {},
   toggleLiteMode: () => {},
 })

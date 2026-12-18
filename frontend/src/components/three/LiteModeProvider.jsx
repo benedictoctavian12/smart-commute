@@ -4,15 +4,20 @@ import { LiteModeContext } from './liteModeContext'
 const STORAGE_KEY = 'smart_commute_lite_mode'
 
 function getInitialLiteMode() {
-  if (typeof window === 'undefined') return false
+  if (typeof window === 'undefined') return true
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
+    if (saved === 'false') {
+      const reduced = Boolean(
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      )
+      return reduced
+    }
     if (saved === 'true') return true
-    if (saved === 'false') return false
   } catch {
     // Ignore storage errors
   }
-  return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  return true
 }
 
 export default function LiteModeProvider({ children }) {

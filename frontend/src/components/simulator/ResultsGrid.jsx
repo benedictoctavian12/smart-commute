@@ -1,7 +1,8 @@
-import React, { Suspense, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { BarChart3, Bike, Car, Crown, RotateCw, TrainFront, Wind } from 'lucide-react'
 import ScrollReveal from '../three/ScrollReveal'
 import TiltCard3D from '../three/TiltCard3D'
+import TradeOffStage3D from '../three/TradeOffStage3D'
 import {
   MODE_META,
   MODE_ORDER,
@@ -9,8 +10,6 @@ import {
   formatDurationCompact,
   parsePm25,
 } from '../three/tradeOffUtils'
-
-const TradeOffStage3D = React.lazy(() => import('../three/TradeOffStage3D'))
 
 function ModeBadgeIcon({ modeKey, className = 'w-6 h-6' }) {
   if (modeKey === 'krl') return <TrainFront className={className} />
@@ -91,23 +90,15 @@ export default function ResultsGrid({ results }) {
         )}
       </div>
 
-      {/* Panggung 3D Trade-Off Interaktif */}
-      <Suspense
-        fallback={
-          <div className="h-[380px] rounded-3xl bg-slate-950/80 border border-slate-800 animate-pulse flex items-center justify-center text-xs font-mono text-slate-400">
-            Memuat Panggung Trade-Off 3D...
-          </div>
-        }
-      >
-        <TradeOffStage3D
-          results={orderedResults}
-          focusedMode={lockedMode}
-          hoveredMode={hoveredMode}
-          onHoverMode={setHoveredMode}
-          onSelectMode={(modeKey) => setLockedMode((prev) => (prev === modeKey ? null : modeKey))}
-          onResetFocus={() => setLockedMode(null)}
-        />
-      </Suspense>
+      {/* Panggung 2.5D Trade-Off Interaktif */}
+      <TradeOffStage3D
+        results={orderedResults}
+        focusedMode={lockedMode}
+        hoveredMode={hoveredMode}
+        onHoverMode={setHoveredMode}
+        onSelectMode={(modeKey) => setLockedMode((prev) => (prev === modeKey ? null : modeKey))}
+        onResetFocus={() => setLockedMode(null)}
+      />
 
       {/* Layered 3D Trade-Off Comparison Bars */}
       <ScrollReveal>
@@ -115,7 +106,7 @@ export default function ResultsGrid({ results }) {
           maxTilt={3}
           scaleOnHover={1.004}
           glowColor="rgba(56, 189, 248, 0.16)"
-          className="p-5 rounded-3xl bg-slate-950/80 border border-slate-800/90 backdrop-blur-xl shadow-xl space-y-4"
+          className="p-5 rounded-3xl bg-slate-950/95 border border-slate-800/90 shadow-xl space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2" style={{ transform: 'translateZ(12px)' }}>
             <div className="flex items-center gap-2">
@@ -269,12 +260,12 @@ export default function ResultsGrid({ results }) {
                 >
                   {/* FRONT FACE */}
                   <div
-                    className={`backface-hidden relative h-full rounded-3xl p-5 flex flex-col justify-between border backdrop-blur-xl shadow-2xl overflow-hidden ${
+                    className={`backface-hidden relative h-full rounded-3xl p-5 flex flex-col justify-between border shadow-2xl overflow-hidden ${
                       isWinner
-                        ? 'bg-gradient-to-b from-emerald-950/60 via-slate-900/95 to-slate-950/95 border-emerald-400/55 shadow-emerald-500/15'
+                        ? 'bg-gradient-to-b from-emerald-950/70 via-slate-900 to-slate-950 border-emerald-400/55 shadow-emerald-500/15'
                         : isFocused || isSelected
-                          ? 'bg-slate-900/90 border-sky-400/50 shadow-sky-500/10'
-                          : 'bg-slate-900/75 border-slate-800/90'
+                          ? 'bg-slate-900/95 border-sky-400/50 shadow-sky-500/10'
+                          : 'bg-slate-900/90 border-slate-800/90'
                     }`}
                   >
                     {/* Subtle spotlight glow on winner */}
@@ -384,10 +375,10 @@ export default function ResultsGrid({ results }) {
 
                   {/* BACK FACE (3D Flip Detail Breakdown) */}
                   <div
-                    className={`backface-hidden rotate-y-180 absolute inset-0 rounded-3xl p-5 flex flex-col justify-between border backdrop-blur-xl shadow-2xl overflow-hidden ${
+                    className={`backface-hidden rotate-y-180 absolute inset-0 rounded-3xl p-5 flex flex-col justify-between border shadow-2xl overflow-hidden ${
                       isWinner
-                        ? 'bg-slate-900/95 border-emerald-400/55'
-                        : 'bg-slate-900/95 border-sky-400/45'
+                        ? 'bg-slate-900 border-emerald-400/55'
+                        : 'bg-slate-900 border-sky-400/45'
                     }`}
                   >
                     <div className="space-y-3.5">
