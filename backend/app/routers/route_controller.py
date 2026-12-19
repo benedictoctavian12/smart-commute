@@ -11,6 +11,14 @@ from app.services.weather_service import WeatherService
 router = APIRouter(prefix="/api", tags=["Commute Routing & DSS"])
 
 
+def _resolve_available_window(departure_time: str, target_arrival_time: str | None, base_min: float) -> float:
+    dep_h, dep_m = parse_hhmm(departure_time, default_hour=7, default_minute=30)
+    if target_arrival_time and str(target_arrival_time).strip():
+        tar_h, tar_m = parse_hhmm(target_arrival_time, default_hour=9, default_minute=0)
+        return float((tar_h * 60 + tar_m) - (dep_h * 60 + dep_m))
+    return max(45.0, round(float(base_min) * 1.45 + 15.0))
+
+
 @router.post("/preview")
 async def preview_routes(req: RoutePreviewRequest):
     try:
@@ -32,11 +40,13 @@ async def analyze_commute(req: AnalyzeCommuteRequest):
             or active_route.get("duration_min")
         )
         base_min = max(1.0, float(raw_base if raw_base is not None and float(raw_base) > 0 else 35.0))
+        planned_date = req.resolved_planned_date()
 
         weather = await WeatherService.get_live_weather(
             req.originCoords[0],
             req.originCoords[1],
             departure_time=req.departureTime,
+            planned_date=planned_date,
         )
         origin_name = active_route.get("origin_name") or f"{req.originCoords[0]:.4f}, {req.originCoords[1]:.4f}"
         dest_name = active_route.get("dest_name") or f"{req.destCoords[0]:.4f}, {req.destCoords[1]:.4f}"
@@ -47,12 +57,11 @@ async def analyze_commute(req: AnalyzeCommuteRequest):
             departure_time=req.departureTime, day_type=req.dayType,
             target_arrival_time=req.targetArrivalTime,
             origin_display=origin_name, dest_display=dest_name,
+            planned_date=planned_date,
         )
 
         hours, _, _, is_weekend, is_rush_flag = parse_time_and_day(req.departureTime, req.dayType)
-        dep_h, dep_m = parse_hhmm(req.departureTime, default_hour=7, default_minute=30)
-        tar_h, tar_m = parse_hhmm(req.targetArrivalTime, default_hour=9, default_minute=0)
-        avail_win = (tar_h * 60 + tar_m) - (dep_h * 60 + dep_m)
+        avail_win = _resolve_available_window(req.departureTime, req.targetArrivalTime, base_min)
         telemetry = summary.ml_telemetry or {}
         cong_mult = float(telemetry.get("congestion_multiplier") if telemetry.get("congestion_multiplier") is not None else 1.2)
         ambient_pm25 = float(telemetry.get("ambient_pm25_ugm3") if telemetry.get("ambient_pm25_ugm3") is not None else 45.0)

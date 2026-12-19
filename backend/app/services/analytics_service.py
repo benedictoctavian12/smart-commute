@@ -33,7 +33,8 @@ class AnalyticsService:
     def evaluate_options(
         dist_km: float, base_min: float, weather: dict, selected_mode: str,
         driver_skill: str, departure_time: str, day_type: str,
-        target_arrival_time: str, origin_display: str, dest_display: str,
+        target_arrival_time: Optional[str], origin_display: str, dest_display: str,
+        planned_date: Optional[str] = None,
     ):
         w = weather or {}
         safe_dist = max(0.1, float(dist_km))
@@ -60,8 +61,11 @@ class AnalyticsService:
         )
 
         dep_h, dep_m = parse_hhmm(departure_time, default_hour=7, default_minute=30)
-        tar_h, tar_m = parse_hhmm(target_arrival_time, default_hour=9, default_minute=0)
-        available_window = (tar_h * 60 + tar_m) - (dep_h * 60 + dep_m)
+        if target_arrival_time and str(target_arrival_time).strip():
+            tar_h, tar_m = parse_hhmm(target_arrival_time, default_hour=9, default_minute=0)
+            available_window = (tar_h * 60 + tar_m) - (dep_h * 60 + dep_m)
+        else:
+            available_window = max(45.0, round(safe_base_min * 1.45 + 15.0))
 
         raw_options, car_dur, ambient_pm25 = calculate_transport_modes(
             dist_km=safe_dist, ff_sec=ff_sec, hours=hours, dow=dow,
@@ -79,4 +83,5 @@ class AnalyticsService:
             day_type=day_type, origin_display=origin_display, dest_display=dest_display,
             traffic_mult=traffic_mult, traffic_desc=traffic_desc,
             is_rush=is_rush, hmm_state=hmm_state,
+            planned_date=planned_date or w.get("forecast_date"),
         )

@@ -58,7 +58,7 @@ function AppShell() {
   const [isNotesOpen, setIsNotesOpen] = useState(false)
   const { liteMode } = useLiteMode()
   const simulator = useCommuteSimulator()
-  const { notes, notesCount, addNote, removeNote } = useTripNotes()
+  const { notes, notesCount, addNote, updateNoteDate, removeNote } = useTripNotes()
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -185,12 +185,13 @@ function AppShell() {
         onToggleNotes={() => setIsNotesOpen((prev) => !prev)}
       />
 
-      {/* Slide-Over Trip Notes Drawer (Preserved) */}
+      {/* Slide-Over Trip Notes Drawer (Preserved + Planned Date) */}
       <TripNotesDrawer
         isOpen={isNotesOpen}
         onClose={() => setIsNotesOpen(false)}
         notes={notes}
         onShowOnMap={handleShowNoteOnMap}
+        onUpdateNoteDate={updateNoteDate}
         onDeleteNote={removeNote}
         onGoToSimulator={() => scrollToSection('simulasi')}
       />
@@ -254,7 +255,10 @@ function AppShell() {
                   simulator.revealPhase === 'revealed' ? 'analysis-results-enter' : ''
                 }`}
               >
-                <TelemetryBanner summary={simulator.summary} />
+                <TelemetryBanner
+                  summary={simulator.summary}
+                  plannedDate={simulator.plannedDate}
+                />
                 <ResultsGrid
                   results={simulator.results}
                   summary={simulator.summary}
@@ -263,8 +267,8 @@ function AppShell() {
                   destText={simulator.destText}
                   originCoords={simulator.originCoords}
                   destCoords={simulator.destCoords}
+                  plannedDate={simulator.plannedDate}
                   departureTime={simulator.departureTime}
-                  targetArrivalTime={simulator.targetArrivalTime}
                   dayType={simulator.dayType}
                   driverSkill={simulator.driverSkill}
                   onSaveNote={addNote}

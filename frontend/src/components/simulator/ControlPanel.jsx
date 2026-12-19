@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   ArrowRight,
   Bike,
+  Calendar,
   Car,
   ChevronDown,
   CloudSun,
@@ -9,6 +10,11 @@ import {
   TrainFront,
 } from 'lucide-react'
 import LocationInputs from './controlpanel/LocationInputs'
+import {
+  formatShortDateID,
+  getDateDayOffset,
+  getTodayDateISO,
+} from '../../utils/dateUtils'
 
 const JAKARTA_PRESETS = [
   {
@@ -59,10 +65,10 @@ export default function ControlPanel(props) {
   const {
     originText,
     destText,
+    plannedDate,
+    setPlannedDate,
     departureTime,
     setDepartureTime,
-    targetArrivalTime,
-    setTargetArrivalTime,
     dayType,
     setDayType,
     selectedMode,
@@ -86,7 +92,15 @@ export default function ControlPanel(props) {
     MODE_OPTIONS.findIndex((m) => m.value === selectedMode)
   )
 
+  const resolvedDate = plannedDate || getTodayDateISO()
+  const dayOffset = getDateDayOffset(resolvedDate)
+  const isBeyondForecast = dayOffset !== null && dayOffset > 16
+  const shortDateLabel = formatShortDateID(resolvedDate, { includeWeekday: false })
+
   const liveWeather = summary?.weather_live || null
+  const isWeatherLongRange = Boolean(
+    liveWeather?.forecast_mode === 'long_range' || liveWeather?.is_estimated
+  )
   const weatherRainMm =
     liveWeather?.rain_mm != null
       ? Number(liveWeather.rain_mm)
@@ -94,8 +108,18 @@ export default function ControlPanel(props) {
         ? Number(liveWeather.precipitation)
         : 0
 
+  const weatherBadgeDate = formatShortDateID(
+    liveWeather?.forecast_date || resolvedDate,
+    { includeWeekday: false }
+  )
+  const weatherBadgeHour = liveWeather?.forecast_hour || departureTime || '07:30'
+  const weatherTooltip = isWeatherLongRange
+    ? liveWeather?.forecast_note ||
+      'Cuaca di luar rentang prakiraan ~16 hari; memakai estimasi kondisi normal.'
+    : `Prakiraan ${weatherBadgeDate} · ${weatherBadgeHour}`
+
   return (
-    <div className="rounded-xl bg-[#13161b] border border-white/10 overflow-hidden divide-y divide-white/10">
+    <div className="rounded-xl bg-[#13161b]/95 border border-white/10 overflow-hidden divide-y divide-white/10">
       {/* 1. Lokasi Asal & Tujuan (Core) */}
       <LocationInputs
         {...props}
@@ -104,11 +128,27 @@ export default function ControlPanel(props) {
         onSearchDest={props.onSearchDest || props.handleSearchDest}
       />
 
-      {/* 2. Bar Kontrol Inti: Jam Berangkat + Moda + Toggle Opsi + Analisis */}
+      {/* 2. Bar Kontrol Inti: Tanggal + Jam Berangkat + Moda + Opsi + Analisis */}
       <div className="px-3.5 py-2.5 sm:px-4 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 bg-[#101318]">
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 flex-1 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          {/* Tanggal Perjalanan (Compact Charcoal/Zinc) */}
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0e1013] border border-white/10 focus-within:border-emerald-500/40 transition-colors shrink-0 max-w-full">
+            <Calendar className="w-3.5 h-3.5 text-emerald-400/80 shrink-0" />
+            <label htmlFor="planned-date-input" className="sr-only">
+              Tanggal Perjalanan
+            </label>
+            <input
+              id="planned-date-input"
+              type="date"
+              value={resolvedDate}
+              onChange={(e) => setPlannedDate?.(e.target.value)}
+              title="Pilih tanggal perjalanan"
+              className="bg-transparent font-mono text-[11.5px] sm:text-xs font-semibold text-zinc-100 tabular-nums focus:outline-none cursor-pointer w-[118px] sm:w-[126px] [color-scheme:dark]"
+            />
+          </div>
+
           {/* Jam Berangkat */}
-          <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#0e1013] border border-white/10 shrink-0">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0e1013] border border-white/10 focus-within:border-emerald-500/40 transition-colors shrink-0">
             <label
               htmlFor="departure-time-input"
               className="text-[10px] font-medium uppercase tracking-wider text-zinc-400"
@@ -120,7 +160,7 @@ export default function ControlPanel(props) {
               type="time"
               value={departureTime ?? '07:30'}
               onChange={(e) => setDepartureTime(e.target.value)}
-              className="bg-transparent font-mono text-xs sm:text-[13px] font-semibold text-zinc-100 tabular-nums focus:outline-none cursor-pointer"
+              className="bg-transparent font-mono text-xs sm:text-[13px] font-semibold text-zinc-100 tabular-nums focus:outline-none cursor-pointer [color-scheme:dark]"
             />
           </div>
 
@@ -128,7 +168,7 @@ export default function ControlPanel(props) {
           <div
             role="radiogroup"
             aria-label="Pilih Moda Kendaraan"
-            className="relative grid grid-cols-3 p-0.5 rounded-lg bg-[#0e1013] border border-white/10 flex-1 min-w-[190px] max-w-[280px]"
+            className="relative grid grid-cols-3 p-0.5 rounded-lg bg-[#0e1013] border border-white/10 flex-1 min-w-[180px] max-w-[260px]"
           >
             <div
               aria-hidden="true"
@@ -156,7 +196,7 @@ export default function ControlPanel(props) {
             })}
           </div>
 
-          {/* Progressive Disclosure Toggle: Opsi Lanjutan & Preset */}
+          {/* Progressive Disclosure Toggle: Opsi Lanjutan & Preset (Tanpa Target Tiba) */}
           <button
             type="button"
             onClick={() => setShowAdvanced((prev) => !prev)}
@@ -170,7 +210,7 @@ export default function ControlPanel(props) {
             <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
             <span>Opsi</span>
             <span className="hidden xl:inline font-mono text-[10.5px] text-zinc-400">
-              • {targetArrivalTime || '09:00'} • {DAY_LABELS[dayType] || 'Hari Kerja'}
+              &bull; {DAY_LABELS[dayType] || 'Hari Kerja'}
             </span>
             <ChevronDown
               className={`w-3.5 h-3.5 transition-transform duration-200 ${
@@ -180,26 +220,30 @@ export default function ControlPanel(props) {
           </button>
         </div>
 
-        {/* Right: Dynamic Hourly Weather Chip (if available) + Primary CTA */}
+        {/* Right: Concise Date-Aware Weather Chip + Primary CTA */}
         <div className="flex items-center justify-between lg:justify-end gap-2.5 shrink-0">
           {liveWeather && (
             <div
               className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-mono text-[11px] tabular-nums ${
-                liveWeather.is_fallback
+                isWeatherLongRange || liveWeather.is_fallback || liveWeather.is_raining
                   ? 'bg-amber-500/10 border-amber-500/25 text-amber-200'
-                  : liveWeather.is_raining
-                    ? 'bg-amber-500/10 border-amber-500/25 text-amber-200'
-                    : 'bg-white/[0.03] border-white/10 text-zinc-300'
+                  : 'bg-white/[0.03] border-white/10 text-zinc-300'
               }`}
-              title={`Prakiraan cuaca jam ${liveWeather.forecast_hour || departureTime}`}
+              title={weatherTooltip}
             >
               <CloudSun className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span className="truncate max-w-[155px]">{liveWeather.condition}</span>
-              {Number.isFinite(Number(liveWeather.temp)) && (
-                <span className="text-zinc-400">{Math.round(Number(liveWeather.temp))}°C</span>
-              )}
-              {weatherRainMm > 0 && (
-                <span className="text-amber-300">{weatherRainMm.toFixed(1)}mm</span>
+              {isWeatherLongRange ? (
+                <span className="truncate max-w-[145px]">Estimasi &gt;16 hari</span>
+              ) : (
+                <>
+                  <span className="truncate max-w-[125px]">{liveWeather.condition}</span>
+                  {Number.isFinite(Number(liveWeather.temp)) && (
+                    <span className="text-zinc-400">{Math.round(Number(liveWeather.temp))}°C</span>
+                  )}
+                  {weatherRainMm > 0 && (
+                    <span className="text-amber-300">{weatherRainMm.toFixed(1)}mm</span>
+                  )}
+                </>
               )}
             </div>
           )}
@@ -225,34 +269,17 @@ export default function ControlPanel(props) {
         </div>
       </div>
 
-      {/* 3. Sub-Menu Lanjutan (Collapsible Progressive Disclosure) */}
+      {/* 3. Sub-Menu Lanjutan (Hari, Gaya Berkendara, & Preset — Tanpa Target Tiba) */}
       <div className="disclosure-grid" data-open={showAdvanced ? 'true' : 'false'}>
         <div className="disclosure-inner">
           <div className="px-3.5 py-3 sm:px-4 bg-[#0e1013]/90 space-y-3">
-            {/* Pengaturan Jadwal & Gaya Berkendara */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div className="px-3 py-2 rounded-lg bg-[#13161b] border border-white/10 flex items-center justify-between gap-2">
-                <label
-                  htmlFor="arrival-time-input"
-                  className="text-[10.5px] font-medium uppercase tracking-wider text-zinc-400"
-                >
-                  Target Tiba
-                </label>
-                <input
-                  id="arrival-time-input"
-                  type="time"
-                  value={targetArrivalTime ?? '09:00'}
-                  onChange={(e) => setTargetArrivalTime(e.target.value)}
-                  className="bg-transparent font-mono text-xs font-semibold text-zinc-100 tabular-nums focus:outline-none cursor-pointer"
-                />
-              </div>
-
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div className="px-3 py-2 rounded-lg bg-[#13161b] border border-white/10 flex items-center justify-between gap-2">
                 <label
                   htmlFor="day-type-select"
                   className="text-[10.5px] font-medium uppercase tracking-wider text-zinc-400"
                 >
-                  Hari
+                  Tipe Hari
                 </label>
                 <select
                   id="day-type-select"
@@ -312,8 +339,10 @@ export default function ControlPanel(props) {
                 })}
               </div>
 
-              <span className="font-mono text-[10.5px] text-zinc-500">
-                Cuaca mengikuti jam {departureTime || '07:30'} WIB
+              <span className="font-mono text-[10.5px] text-zinc-400">
+                {isBeyondForecast
+                  ? `Estimasi >16 hari (${shortDateLabel})`
+                  : `Prakiraan ${shortDateLabel} · ${departureTime || '07:30'} WIB`}
               </span>
             </div>
           </div>

@@ -1,14 +1,32 @@
+import { getTodayDateISO } from '../../../utils/dateUtils'
+
 export default function ScheduleControls({
+  plannedDate,
+  setPlannedDate,
   departureTime,
   setDepartureTime,
-  targetArrivalTime,
-  setTargetArrivalTime,
   dayType,
   setDayType,
 }) {
   return (
-    <div className="grid grid-cols-3 divide-x divide-white/[0.08] h-full">
-      <div className="px-3.5 py-3 flex flex-col justify-center">
+    <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08] h-full">
+      <div className="px-3.5 py-3 flex flex-col justify-center min-w-0">
+        <label
+          htmlFor="planned-date-input"
+          className="text-[10px] font-medium uppercase tracking-wider text-zinc-400"
+        >
+          Tanggal
+        </label>
+        <input
+          id="planned-date-input"
+          type="date"
+          value={plannedDate ?? getTodayDateISO()}
+          onChange={(e) => setPlannedDate?.(e.target.value)}
+          className="mt-1 w-full bg-transparent font-mono text-xs sm:text-sm font-medium text-zinc-100 tabular-nums focus:outline-none cursor-pointer [color-scheme:dark]"
+        />
+      </div>
+
+      <div className="px-3.5 py-3 flex flex-col justify-center min-w-0">
         <label
           htmlFor="departure-time-input"
           className="text-[10px] font-medium uppercase tracking-wider text-zinc-400"
@@ -20,27 +38,11 @@ export default function ScheduleControls({
           type="time"
           value={departureTime ?? '07:30'}
           onChange={(e) => setDepartureTime(e.target.value)}
-          className="mt-1 w-full bg-transparent text-xs sm:text-sm font-medium text-zinc-100 tabular-nums focus:outline-none cursor-pointer"
+          className="mt-1 w-full bg-transparent font-mono text-xs sm:text-sm font-medium text-zinc-100 tabular-nums focus:outline-none cursor-pointer [color-scheme:dark]"
         />
       </div>
 
-      <div className="px-3.5 py-3 flex flex-col justify-center">
-        <label
-          htmlFor="arrival-time-input"
-          className="text-[10px] font-medium uppercase tracking-wider text-zinc-400"
-        >
-          Target Tiba
-        </label>
-        <input
-          id="arrival-time-input"
-          type="time"
-          value={targetArrivalTime ?? '09:00'}
-          onChange={(e) => setTargetArrivalTime(e.target.value)}
-          className="mt-1 w-full bg-transparent text-xs sm:text-sm font-medium text-zinc-100 tabular-nums focus:outline-none cursor-pointer"
-        />
-      </div>
-
-      <div className="px-3.5 py-3 flex flex-col justify-center">
+      <div className="px-3.5 py-3 flex flex-col justify-center min-w-0">
         <label
           htmlFor="day-type-select"
           className="text-[10px] font-medium uppercase tracking-wider text-zinc-400"

@@ -1,6 +1,11 @@
 import { useCallback, useState, useEffect, useRef } from 'react'
 import { geocodeSearch, reverseGeocode } from '../api/geocodingApi'
 import { getRoutePreviewApi, analyzeRouteApi } from '../api/commuteApi'
+import {
+  getDayTypeForDate,
+  getTodayDateISO,
+  normalizeDateISO,
+} from '../utils/dateUtils'
 
 const REVEAL_EXPAND_DURATION_MS = 880
 
@@ -22,9 +27,9 @@ export function useCommuteSimulator() {
   const [destText, setDestText] = useState('BINUS Anggrek')
   const [activeFocus, setActiveFocus] = useState(null)
 
-  // Mode pinpoint peta eksplisit (default null agar klik biasa tidak mengubah pin)
-  const [pickingTarget, setPickingTarget] = useState(null) // null | 'origin' | 'destination'
-  const [resolvingPin, setResolvingPin] = useState(null) // null | 'origin' | 'destination'
+  // Mode pinpoint peta eksplisit
+  const [pickingTarget, setPickingTarget] = useState(null)
+  const [resolvingPin, setResolvingPin] = useState(null)
   const geocodeSeqRef = useRef({ origin: 0, destination: 0 })
   const analyzeSeqRef = useRef(0)
   const skipNextPreviewEffectRef = useRef(false)
@@ -46,20 +51,26 @@ export function useCommuteSimulator() {
   const [routesPreview, setRoutesPreview] = useState([])
   const [selectedRouteId, setSelectedRouteId] = useState(0)
 
-  // Parameter perjalanan & kendaraan
+  // Parameter perjalanan & kendaraan (dengan tanggal perjalanan plannedDate)
   const [selectedMode, setSelectedMode] = useState('motorcycle')
   const [driverSkill, setDriverSkill] = useState('pro')
+  const [plannedDate, setPlannedDateState] = useState(() => getTodayDateISO())
   const [departureTime, setDepartureTime] = useState('07:30')
-  const [dayType, setDayType] = useState('weekday')
-  const [targetArrivalTime, setTargetArrivalTime] = useState('09:00')
+  const [dayType, setDayType] = useState(() => getDayTypeForDate(getTodayDateISO()))
+
+  // Sinkronkan otomatis Hari Kerja / Akhir Pekan saat tanggal berubah (tetap bisa diubah manual)
+  const handleSetPlannedDate = useCallback((nextRawDate) => {
+    const normalized = normalizeDateISO(nextRawDate) || getTodayDateISO()
+    setPlannedDateState(normalized)
+    setDayType(getDayTypeForDate(normalized))
+  }, [])
 
   // Hasil evaluasi analitik & status
   const [summary, setSummary] = useState(null)
   const [results, setResults] = useState(null)
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState(null)
-  // State animasi reveal & auto-scroll khusus aksi "Analisis Rute" baru
-  const [revealPhase, setRevealPhase] = useState('idle') // 'idle' | 'loading' | 'expanding' | 'revealed'
+  const [revealPhase, setRevealPhase] = useState('idle')
   const [pendingScrollToken, setPendingScrollToken] = useState(0)
 
   const consumePendingScroll = useCallback(() => {
@@ -125,11 +136,6 @@ export function useCommuteSimulator() {
     }
   }
 
-  /**
-   * Menetapkan titik koordinat Asal atau Tujuan dari klik/drag pin peta,
-   * langsung keluar dari mode pilih pin (auto-exit), mengisi fallback koordinat,
-   * lalu memperbarui label alamat via reverse geocoding.
-   */
   const handlePickLocation = async (target, coords) => {
     if (target !== 'origin' && target !== 'destination') return
     if (!Array.isArray(coords) || coords.length < 2) return
@@ -228,7 +234,7 @@ export function useCommuteSimulator() {
         driverSkill,
         departureTime,
         dayType,
-        targetArrivalTime,
+        plannedDate,
         selectedRoute: activeRoute,
       })
 
@@ -267,9 +273,7 @@ export function useCommuteSimulator() {
   }
 
   /**
-   * Memuat ulang parameter rute dari Nota Perjalanan ke peta & simulator,
-   * langsung menampilkan snapshot tersimpan (bila ada), lalu menyegarkan rute
-   * dan hasil analisis secara otomatis di latar belakang (tanpa membajak scroll).
+   * Memuat ulang parameter rute dari Nota Perjalanan (termasuk plannedDate) ke peta & simulator.
    */
   const handleLoadTripNote = async (note) => {
     if (!note) return
@@ -296,9 +300,9 @@ export function useCommuteSimulator() {
     const nextMode = ['krl', 'motorcycle', 'car'].includes(note.modeKey)
       ? note.modeKey
       : selectedMode
+    const nextPlannedDate = normalizeDateISO(note.plannedDate) || plannedDate || getTodayDateISO()
     const nextDeparture = note.departureTime || departureTime
-    const nextTargetArrival = note.targetArrivalTime || targetArrivalTime
-    const nextDayType = note.dayType || dayType
+    const nextDayType = note.dayType || getDayTypeForDate(nextPlannedDate) || dayType
     const nextDriverSkill = note.driverSkill || driverSkill
     const nextOriginText = note.originText || originText
     const nextDestText = note.destText || destText
@@ -315,12 +319,11 @@ export function useCommuteSimulator() {
 
     setOriginText(nextOriginText)
     setDestText(nextDestText)
+    setPlannedDateState(nextPlannedDate)
     setDepartureTime(nextDeparture)
-    setTargetArrivalTime(nextTargetArrival)
     setDayType(nextDayType)
     setDriverSkill(nextDriverSkill)
 
-    // Tampilkan snapshot hasil terakhir seketika agar respons terasa instan
     const hasSnapshot =
       Boolean(note.snapshot?.summary) &&
       Array.isArray(note.snapshot?.results) &&
@@ -336,7 +339,6 @@ export function useCommuteSimulator() {
       )
     }
 
-    // Fallback geocoding apabila nota tidak menyimpan koordinat
     if (!nextOriginCoords && nextOriginText) {
       const geoOrigin = await geocodeSearch(nextOriginText)
       if (!isMountedRef.current || analyzeSeqRef.current !== seq) return
@@ -386,7 +388,7 @@ export function useCommuteSimulator() {
         driverSkill: nextDriverSkill,
         departureTime: nextDeparture,
         dayType: nextDayType,
-        targetArrivalTime: nextTargetArrival,
+        plannedDate: nextPlannedDate,
         selectedRoute: activeRoute,
       })
 
@@ -427,12 +429,12 @@ export function useCommuteSimulator() {
     setSelectedMode,
     driverSkill,
     setDriverSkill,
+    plannedDate,
+    setPlannedDate: handleSetPlannedDate,
     departureTime,
     setDepartureTime,
     dayType,
     setDayType,
-    targetArrivalTime,
-    setTargetArrivalTime,
     summary,
     results,
     loading,

@@ -26,6 +26,7 @@ class RoutePreviewRequest(BaseModel):
     def check_coords(cls, v: List[float]) -> List[float]:
         return _validate_lat_lng(v)
 
+
 class AnalyzeCommuteRequest(BaseModel):
     originCoords: List[float] = Field(..., min_length=2, max_length=2)
     destCoords: List[float] = Field(..., min_length=2, max_length=2)
@@ -33,13 +34,22 @@ class AnalyzeCommuteRequest(BaseModel):
     driverSkill: str
     departureTime: str
     dayType: str
-    targetArrivalTime: str
+    targetArrivalTime: Optional[str] = None
+    plannedDate: Optional[str] = None
+    planned_date: Optional[str] = None
+    date: Optional[str] = None
     selectedRoute: Optional[Dict[str, Any]] = None
 
     @field_validator("originCoords", "destCoords")
     @classmethod
     def check_coords(cls, v: List[float]) -> List[float]:
         return _validate_lat_lng(v)
+
+    def resolved_planned_date(self) -> Optional[str]:
+        for raw in (self.plannedDate, self.planned_date, self.date):
+            if raw is not None and str(raw).strip():
+                return str(raw).strip()
+        return None
 
 
 # --- Schema yang Dipakai oleh AnalyticsService ---
@@ -55,10 +65,12 @@ class TransportOption(BaseModel):
     is_selected: bool = False
     recommended: Optional[bool] = False
 
+
 class OptimalTimeRecommendation(BaseModel):
     recommended_departure: str
     saved_minutes: int
     advice: str
+
 
 class RouteSummary(BaseModel):
     origin_resolved: str
@@ -67,6 +79,7 @@ class RouteSummary(BaseModel):
     base_duration_min: float
     weather_live: Dict[str, Any]
     planned_departure: str
+    planned_date: Optional[str] = None
     day_status: str
     traffic_status: str
     traffic_factor_desc: str

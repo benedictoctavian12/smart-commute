@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { parsePm25, safeNum } from '../components/three/tradeOffUtils'
+import {
+  formatShortDateID,
+  getDayTypeForDate,
+  getTodayDateISO,
+  normalizeDateISO,
+} from '../utils/dateUtils'
 
 export const TRIP_NOTES_STORAGE_KEY = 'smart_commute_trip_notes_v1'
 const MAX_TRIP_NOTES = 50
@@ -76,6 +82,11 @@ export function getLateRiskMeta(pLate) {
   }
 }
 
+export function resolveNotePlannedDate(note) {
+  if (!note) return null
+  return normalizeDateISO(note.plannedDate) || normalizeDateISO(note.createdAt) || null
+}
+
 export function buildTripNotePayload({
   option,
   summary,
@@ -84,8 +95,8 @@ export function buildTripNotePayload({
   destText,
   originCoords,
   destCoords,
+  plannedDate,
   departureTime,
-  targetArrivalTime = '09:00',
   dayType = 'weekday',
   driverSkill = 'pro',
   selectedRouteId = 0,
@@ -93,6 +104,10 @@ export function buildTripNotePayload({
 }) {
   const modeKey = option?.key || 'motorcycle'
   const modeMeta = MODE_LABELS[modeKey] || { short: modeKey.toUpperCase(), full: option?.mode || modeKey }
+  const resolvedPlannedDate =
+    normalizeDateISO(plannedDate) ||
+    normalizeDateISO(summary?.planned_date) ||
+    getTodayDateISO()
   const depTime = normalizeTimeHHMM(departureTime || summary?.planned_departure, '07:30')
   const durationMin = Math.max(0, Math.round(safeNum(option?.duration_min, summary?.base_duration_min || 0)))
   const estimatedArrival = computeEstimatedArrival(depTime, durationMin)
@@ -111,7 +126,14 @@ export function buildTripNotePayload({
   const pm25FromTelemetry = safeNum(summary?.ml_telemetry?.ambient_pm25_ugm3, 0)
   const pm25Value = pm25FromOpt > 0 ? pm25FromOpt : pm25FromTelemetry > 0 ? pm25FromTelemetry : null
 
-  const weatherPart = weatherTemp !== null ? `${weatherCondition} ${weatherTemp}°C` : weatherCondition
+  const isLongRange = Boolean(
+    summary?.weather_live?.forecast_mode === 'long_range' || summary?.weather_live?.is_estimated
+  )
+  const weatherPart = isLongRange
+    ? 'Estimasi >16 hari'
+    : weatherTemp !== null
+      ? `${weatherCondition} ${weatherTemp}°C`
+      : weatherCondition
   const pm25Part = pm25Value !== null ? `PM2.5 ${pm25Value.toFixed(1)} µg/m³` : option?.aqi_risk || ''
   const weatherPm25Summary = pm25Part ? `${weatherPart} • ${pm25Part}` : weatherPart
 
@@ -137,6 +159,7 @@ export function buildTripNotePayload({
   return {
     id: `nota_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     createdAt: new Date().toISOString(),
+    plannedDate: resolvedPlannedDate,
     originText: resolvedOrigin,
     destText: resolvedDest,
     originCoords: isValidCoords(originCoords)
@@ -149,8 +172,7 @@ export function buildTripNotePayload({
     modeShort: modeMeta.short,
     modeName: option?.mode || modeMeta.full,
     departureTime: depTime,
-    targetArrivalTime: normalizeTimeHHMM(targetArrivalTime, '09:00'),
-    dayType: dayType || 'weekday',
+    dayType: dayType || getDayTypeForDate(resolvedPlannedDate) || 'weekday',
     driverSkill: driverSkill || 'pro',
     selectedRouteId: Number.isFinite(Number(selectedRouteId)) ? Number(selectedRouteId) : 0,
     estimatedArrival,
@@ -173,11 +195,16 @@ export function buildTripNotePayload({
 
 export function formatTripNoteCopyText(note) {
   if (!note) return ''
+  const resolvedDate = resolveNotePlannedDate(note)
+  const dateLabel = resolvedDate
+    ? formatShortDateID(resolvedDate, { includeWeekday: true, includeYearIfDifferent: true })
+    : ''
+  const schedulePrefix = dateLabel ? `${dateLabel} · ` : ''
   const lines = [
     'NOTA PERJALANAN — SmartCommute',
     `Rute: ${note.originText} → ${note.destText}`,
     `Moda: ${note.modeName || note.modeShort}`,
-    `Jadwal: ${note.departureTime} WIB → Est. Tiba ${note.estimatedArrival} WIB (${formatTripDuration(note.durationMin)}${
+    `Jadwal: ${schedulePrefix}${note.departureTime} WIB → Est. Tiba ${note.estimatedArrival} WIB (${formatTripDuration(note.durationMin)}${
       note.distanceKm != null ? `, ${note.distanceKm} km` : ''
     })`,
     `Risiko Telat: ${note.lateRiskSummary || getLateRiskMeta(note.pLate).summary}`,
@@ -196,7 +223,12 @@ function readStoredNotes() {
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter((item) => item && typeof item === 'object' && typeof item.id === 'string')
+    return parsed
+      .filter((item) => item && typeof item === 'object' && typeof item.id === 'string')
+      .map((item) => ({
+        ...item,
+        plannedDate: resolveNotePlannedDate(item),
+      }))
   } catch (err) {
     console.warn('Gagal membaca Nota Perjalanan dari localStorage:', err)
     return []
@@ -238,6 +270,24 @@ export function useTripNotes() {
     return nextNote
   }, [])
 
+  const updateNoteDate = useCallback((noteId, nextRawDate) => {
+    const normalized = normalizeDateISO(nextRawDate)
+    if (!noteId || !normalized) return
+    setNotes((prev) => {
+      const updated = prev.map((item) =>
+        item.id === noteId
+          ? {
+              ...item,
+              plannedDate: normalized,
+              dayType: getDayTypeForDate(normalized),
+            }
+          : item
+      )
+      writeStoredNotes(updated)
+      return updated
+    })
+  }, [])
+
   const removeNote = useCallback((noteId) => {
     if (!noteId) return
     setNotes((prev) => {
@@ -256,6 +306,7 @@ export function useTripNotes() {
     notes,
     notesCount: notes.length,
     addNote,
+    updateNoteDate,
     removeNote,
     clearNotes,
   }

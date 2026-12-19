@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.schemas.route_schema import (
     OptimalTimeRecommendation,
@@ -24,6 +24,7 @@ def score_and_build_summary(
     traffic_desc: str,
     is_rush: bool,
     hmm_state: Dict[str, Any],
+    planned_date: Optional[str] = None,
 ) -> Tuple[RouteSummary, List[TransportOption]]:
     """Rank transport options using hybrid AI DSS utility score and build RouteSummary."""
     if raw_options:
@@ -81,6 +82,7 @@ def score_and_build_summary(
         base_duration_min=round(base_min, 1),
         weather_live=weather,
         planned_departure=f"{normalized_dep} WIB",
+        planned_date=planned_date,
         day_status=day_status,
         traffic_status="Macet Padat" if is_rush else "Lancar / Normal",
         traffic_factor_desc=traffic_desc,

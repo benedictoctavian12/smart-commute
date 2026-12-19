@@ -1,7 +1,8 @@
 import { Clock, CloudRain, CloudSun, Gauge, Lightbulb, Route } from 'lucide-react'
 import ScrollReveal from '../three/ScrollReveal'
+import { formatShortDateID } from '../../utils/dateUtils'
 
-export default function TelemetryBanner({ summary }) {
+export default function TelemetryBanner({ summary, plannedDate }) {
   if (!summary) return null
 
   const weather = summary.weather_live || {}
@@ -16,14 +17,31 @@ export default function TelemetryBanner({ summary }) {
     ? Math.max(0, Number(weather.rain_mm ?? weather.precipitation))
     : 0
   const isRaining = Boolean(weather.is_raining || rainMm > 0.1)
+  const isLongRange = Boolean(weather.forecast_mode === 'long_range' || weather.is_estimated)
   const isFallback = Boolean(weather.is_fallback)
   const forecastHour = weather.forecast_hour || null
+  const resolvedDate = summary.planned_date || weather.forecast_date || plannedDate || null
+  const shortDateWithWeekday = resolvedDate
+    ? formatShortDateID(resolvedDate, { includeWeekday: true })
+    : null
+  const shortDateCompact = resolvedDate
+    ? formatShortDateID(resolvedDate, { includeWeekday: false })
+    : null
+
   const savedMinutes = Number.isFinite(Number(summary.optimal_window?.saved_minutes))
     ? Math.max(0, Math.round(Number(summary.optimal_window.saved_minutes)))
     : 0
   const isMacet =
     String(summary.traffic_status || '').toLowerCase().includes('macet') ||
     String(summary.traffic_status || '').toLowerCase().includes('padat')
+
+  const weatherHeaderLabel = isLongRange
+    ? 'Cuaca (>16 hari)'
+    : shortDateCompact && forecastHour
+      ? `Prakiraan ${shortDateCompact} · ${forecastHour}`
+      : forecastHour
+        ? `Cuaca ${forecastHour}`
+        : 'Cuaca'
 
   return (
     <ScrollReveal variant="card-3d">
@@ -43,8 +61,8 @@ export default function TelemetryBanner({ summary }) {
             <p className="text-[11px] text-zinc-500">Koridor rute</p>
           </div>
 
-          {/* 2. Jam Berangkat */}
-          <div className="p-4 sm:px-5 space-y-1">
+          {/* 2. Tanggal & Jam Berangkat */}
+          <div className="p-4 sm:px-5 space-y-1 min-w-0">
             <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
               <span>Berangkat</span>
               <Clock className="w-3.5 h-3.5 text-zinc-500" />
@@ -52,43 +70,56 @@ export default function TelemetryBanner({ summary }) {
             <p className="font-mono text-xl sm:text-2xl font-semibold text-zinc-50 tabular-nums tracking-tight">
               {summary.planned_departure || '--:--'}
             </p>
-            <p className="text-[11px] text-zinc-500 truncate">
-              {summary.day_status || 'Hari Kerja'}
+            <p className="font-mono text-[11px] text-zinc-400 truncate tabular-nums">
+              {shortDateWithWeekday
+                ? `${shortDateWithWeekday}`
+                : summary.day_status || 'Hari Kerja'}
             </p>
           </div>
 
-          {/* 3. Cuaca Singkat */}
-          <div className="p-4 sm:px-5 space-y-1">
+          {/* 3. Cuaca Singkat / Status Prakiraan */}
+          <div className="p-4 sm:px-5 space-y-1 min-w-0">
             <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-zinc-400">
-              <span className="truncate">
-                {forecastHour ? `Cuaca ${forecastHour}` : 'Cuaca'}
+              <span className="truncate font-mono text-[10.5px]" title={weatherHeaderLabel}>
+                {weatherHeaderLabel}
               </span>
               {isRaining ? (
                 <CloudRain className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               ) : (
-                <CloudSun className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <CloudSun
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isLongRange ? 'text-amber-400' : 'text-emerald-400'
+                  }`}
+                />
               )}
             </div>
             <p
               className={`text-sm sm:text-[15px] font-semibold leading-snug pt-0.5 truncate ${
-                isFallback
+                isLongRange || isFallback
                   ? 'text-amber-300'
                   : isRaining
                     ? 'text-amber-200'
                     : 'text-zinc-100'
               }`}
-              title={weatherCondition}
+              title={weather.forecast_note || weatherCondition}
             >
-              {weatherCondition}
+              {isLongRange ? 'Estimasi >16 hari' : weatherCondition}
             </p>
-            <p className="font-mono text-[11px] text-zinc-400 tabular-nums">
-              {weatherTemp}°C
-              {rainMm > 0 ? ` • ${rainMm.toFixed(1)} mm` : isFallback ? ' • Estimasi' : ' • Kering'}
+            <p className="font-mono text-[11px] text-zinc-400 tabular-nums truncate">
+              {isLongRange
+                ? 'Kondisi normal · di luar forecast'
+                : `${weatherTemp}°C${
+                    rainMm > 0
+                      ? ` • ${rainMm.toFixed(1)} mm`
+                      : isFallback
+                        ? ' • Estimasi'
+                        : ' • Kering'
+                  }`}
             </p>
           </div>
 
           {/* 4. Arus Jalan */}
-          <div className="p-4 sm:px-5 space-y-1">
+          <div className="p-4 sm:px-5 space-y-1 min-w-0">
             <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
               <span>Lalu Lintas</span>
               <Gauge
@@ -105,10 +136,17 @@ export default function TelemetryBanner({ summary }) {
               {summary.traffic_status || 'Lancar'}
             </p>
             <p className="text-[11px] text-zinc-500 truncate">
-              {summary.traffic_factor_desc || 'Arus normal'}
+              {summary.day_status || summary.traffic_factor_desc || 'Arus normal'}
             </p>
           </div>
         </div>
+
+        {/* Catatan Singkat Long-Range Forecast bila >16 hari */}
+        {isLongRange && weather.forecast_note && (
+          <div className="px-4 py-2 sm:px-5 bg-amber-500/[0.06] text-[11px] text-amber-200/90">
+            {weather.forecast_note}
+          </div>
+        )}
 
         {/* Saran Jam Berangkat Ringkas */}
         {summary.optimal_window && (

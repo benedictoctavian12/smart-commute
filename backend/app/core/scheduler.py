@@ -3,8 +3,6 @@ from contextlib import suppress
 from typing import Any, Optional, Tuple
 
 from app.core.logging_config import get_logger
-from app.ml.predictor import reload_model
-from app.ml.train_model import train_and_evaluate_model
 
 try:
     from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -17,6 +15,9 @@ RETRAIN_INTERVAL_SECONDS = 24 * 60 * 60
 
 async def _run_scheduled_retrain() -> None:
     """Refresh daily telemetry and retrain ML models safely in a worker thread."""
+    from app.ml.predictor import reload_model
+    from app.ml.train_model import train_and_evaluate_model
+
     try:
         logger.info("Starting scheduled 24h ML model retraining.")
         await asyncio.to_thread(train_and_evaluate_model, True)

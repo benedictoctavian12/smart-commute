@@ -3,6 +3,7 @@ import {
   Bike,
   BookmarkCheck,
   BookmarkPlus,
+  Calendar,
   Car,
   Check,
   ChevronDown,
@@ -24,6 +25,12 @@ import {
   formatTripDuration,
   normalizeTimeHHMM,
 } from '../../hooks/useTripNotes'
+import {
+  formatShortDateID,
+  getDayTypeForDate,
+  getTodayDateISO,
+  normalizeDateISO,
+} from '../../utils/dateUtils'
 
 function ModeIcon({ modeKey, className = 'w-4 h-4' }) {
   if (modeKey === 'krl') return <TrainFront className={className} />
@@ -39,8 +46,8 @@ export default function ResultsGrid({
   destText = '',
   originCoords = null,
   destCoords = null,
+  plannedDate = null,
   departureTime = '07:30',
-  targetArrivalTime = '09:00',
   dayType = 'weekday',
   driverSkill = 'pro',
   onSaveNote,
@@ -51,12 +58,20 @@ export default function ResultsGrid({
   const [hoverExpandedMode, setHoverExpandedMode] = useState(null)
   const [savingModeKey, setSavingModeKey] = useState(null)
   const [noteDraft, setNoteDraft] = useState('')
+  const [noteDateDraft, setNoteDateDraft] = useState(() =>
+    normalizeDateISO(plannedDate) || getTodayDateISO()
+  )
   const [justSavedModeKey, setJustSavedModeKey] = useState(null)
   const hoverTimerRef = useRef(null)
   const savedTimerRef = useRef(null)
   const noteInputRef = useRef(null)
   const rowRefs = useRef({})
   const indicatorRef = useRef(null)
+
+  const resolvedPlannedDate =
+    normalizeDateISO(plannedDate) ||
+    normalizeDateISO(summary?.planned_date) ||
+    getTodayDateISO()
 
   useEffect(() => {
     return () => {
@@ -117,6 +132,8 @@ export default function ResultsGrid({
   const maxCo2 = Math.max(...orderedResults.map((o) => safeNum(o.co2_grams, 0)), 1)
   const maxPm25 = Math.max(...orderedResults.map((o) => parsePm25(o.aqi_risk)), 1)
 
+  const headerDateLabel = formatShortDateID(resolvedPlannedDate, { includeWeekday: true })
+
   const handleRowMouseEnter = (key) => {
     setHoveredMode(key)
     syncSlideIndicator(key)
@@ -154,6 +171,7 @@ export default function ResultsGrid({
         return null
       }
       setNoteDraft('')
+      setNoteDateDraft(resolvedPlannedDate)
       return modeKey
     })
   }
@@ -161,6 +179,10 @@ export default function ResultsGrid({
   const handleSubmitNote = (e, opt) => {
     e.preventDefault()
     if (!onSaveNote || !opt) return
+
+    const finalDate = normalizeDateISO(noteDateDraft) || resolvedPlannedDate
+    const finalDayType =
+      finalDate !== resolvedPlannedDate ? getDayTypeForDate(finalDate) : dayType
 
     const payload = buildTripNotePayload({
       option: opt,
@@ -170,9 +192,9 @@ export default function ResultsGrid({
       destText,
       originCoords,
       destCoords,
+      plannedDate: finalDate,
       departureTime,
-      targetArrivalTime,
-      dayType,
+      dayType: finalDayType,
       driverSkill,
       selectedRouteId,
       userNote: noteDraft,
@@ -220,9 +242,17 @@ export default function ResultsGrid({
         {/* Unified Comparison Header */}
         <div className="px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-base sm:text-lg font-semibold text-zinc-50 tracking-tight">
-              Perbandingan 3 Moda
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-base sm:text-lg font-semibold text-zinc-50 tracking-tight">
+                Perbandingan 3 Moda
+              </h3>
+              {headerDateLabel && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 font-mono text-[10.5px] text-zinc-300 tabular-nums">
+                  <Calendar className="w-3 h-3 text-emerald-400/80" />
+                  <span>{headerDateLabel}</span>
+                </span>
+              )}
+            </div>
             <p className="text-xs text-zinc-400 mt-0.5">
               Klik baris untuk melihat detail emisi &amp; kualitas udara.
             </p>
@@ -243,7 +273,6 @@ export default function ResultsGrid({
           className="relative divide-y divide-white/10"
           onMouseLeave={handleRowMouseLeave}
         >
-          {/* Smooth Sliding Left Indicator Pill */}
           <span
             ref={indicatorRef}
             aria-hidden="true"
@@ -369,7 +398,7 @@ export default function ResultsGrid({
                     </div>
                   </button>
 
-                  {/* Save-to-Note Action (Preserved) */}
+                  {/* Save-to-Note Action */}
                   {showPrimarySaveBtn && (
                     <div className="pl-12 sm:pl-2 sm:border-l sm:border-white/[0.08] flex items-center gap-2 shrink-0">
                       {isJustSaved && !isSavingThis ? (
@@ -410,7 +439,7 @@ export default function ResultsGrid({
                   )}
                 </div>
 
-                {/* Compact Inline Mini-Form for Trip Notes */}
+                {/* Compact Inline Mini-Form for Trip Notes (with editable Tanggal Perjalanan) */}
                 <div className="disclosure-grid" data-open={isSavingThis ? 'true' : 'false'}>
                   <div className="disclosure-inner">
                     <form
@@ -462,6 +491,21 @@ export default function ResultsGrid({
                       </div>
 
                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        {/* Editable Tanggal Perjalanan before saving */}
+                        <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#13161b] border border-white/10 focus-within:border-emerald-500/45 shrink-0">
+                          <Calendar className="w-3.5 h-3.5 text-emerald-400/80 shrink-0" />
+                          <label htmlFor={`note-date-${opt.key}`} className="sr-only">
+                            Tanggal Perjalanan Nota
+                          </label>
+                          <input
+                            id={`note-date-${opt.key}`}
+                            type="date"
+                            value={noteDateDraft}
+                            onChange={(e) => setNoteDateDraft(e.target.value)}
+                            className="bg-transparent font-mono text-xs text-zinc-100 tabular-nums focus:outline-none cursor-pointer [color-scheme:dark]"
+                          />
+                        </div>
+
                         <input
                           ref={isSavingThis ? noteInputRef : undefined}
                           type="text"
@@ -471,6 +515,7 @@ export default function ResultsGrid({
                           placeholder="Catatan singkat (opsional) — misal: Bawa jas hujan"
                           className="flex-1 min-w-0 px-3 py-1.5 rounded-md bg-[#13161b] border border-white/10 focus:border-emerald-500/45 focus:outline-none text-xs text-zinc-100 placeholder:text-zinc-500"
                         />
+
                         <div className="flex items-center justify-end gap-1.5 shrink-0">
                           <button
                             type="button"
@@ -484,7 +529,7 @@ export default function ResultsGrid({
                           </button>
                           <button
                             type="submit"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-500 hover:bg-emerald-400 text-[#0e1013] text-xs font-semibold transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-500 hover:bg-emerald-400 text-[#0e1013] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>Simpan Nota</span>
