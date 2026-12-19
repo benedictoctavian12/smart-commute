@@ -14,7 +14,6 @@ import ScrollReveal from '../three/ScrollReveal'
 import TradeOffStage3D from '../three/TradeOffStage3D'
 import {
   MODE_ORDER,
-  computeDssPenalty,
   parsePm25,
   safeNum,
 } from '../three/tradeOffUtils'
@@ -105,13 +104,12 @@ export default function ResultsGrid({
 
   if (!hasResults) return null
 
-  // LIVE ANALYSIS RESULTS STATE
   const formatDuration = (totalMinutes) => {
     const rounded = Math.max(0, Math.round(safeNum(totalMinutes, 0)))
-    if (rounded < 60) return `${rounded} menit`
+    if (rounded < 60) return `${rounded} mnt`
     const hours = Math.floor(rounded / 60)
     const minutes = rounded % 60
-    return minutes > 0 ? `${hours} jam ${minutes} mnt` : `${hours} jam`
+    return minutes > 0 ? `${hours}j ${minutes}m` : `${hours} jam`
   }
 
   const selectedOption = orderedResults.find((opt) => opt.is_selected) || orderedResults[0]
@@ -195,6 +193,7 @@ export default function ResultsGrid({
     if (p < 0.25) {
       return {
         label: 'Rendah',
+        summaryLabel: 'Risiko Telat Rendah',
         badge: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/25',
         bar: 'bg-emerald-500',
       }
@@ -202,19 +201,21 @@ export default function ResultsGrid({
     if (p < 0.55) {
       return {
         label: 'Sedang',
+        summaryLabel: 'Risiko Telat Sedang',
         badge: 'text-amber-300 bg-amber-500/10 border-amber-500/25',
         bar: 'bg-amber-500',
       }
     }
     return {
       label: 'Tinggi',
+      summaryLabel: 'Risiko Telat Tinggi',
       badge: 'text-amber-200 bg-amber-500/20 border-amber-400/40',
       bar: 'bg-amber-400',
     }
   }
 
   return (
-    <ScrollReveal>
+    <ScrollReveal delay={70}>
       <div className="rounded-xl bg-[#13161b] border border-white/10 overflow-hidden divide-y divide-white/10">
         {/* Unified Comparison Header */}
         <div className="px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -223,7 +224,7 @@ export default function ResultsGrid({
               Perbandingan 3 Moda
             </h3>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Klik baris moda untuk rincian CO₂, PM2.5, &amp; penalti DSS.
+              Klik baris untuk melihat detail emisi &amp; kualitas udara.
             </p>
           </div>
 
@@ -231,13 +232,13 @@ export default function ResultsGrid({
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 self-start sm:self-center shrink-0">
               <Check className="w-3.5 h-3.5 text-emerald-400" />
               <span>
-                Terbaik: <strong className="text-zinc-50 font-semibold">{winnerOption.mode}</strong>
+                Rekomendasi: <strong className="text-zinc-50 font-semibold">{winnerOption.mode}</strong>
               </span>
             </div>
           )}
         </div>
 
-        {/* Unified Mode Comparison Rows (Progressive Disclosure + Sliding Indicator) */}
+        {/* Mode Comparison Rows */}
         <div
           className="relative divide-y divide-white/10"
           onMouseLeave={handleRowMouseLeave}
@@ -263,7 +264,6 @@ export default function ResultsGrid({
             const pLateVal = safeNum(opt.p_late, 0)
             const co2Val = safeNum(opt.co2_grams, 0)
             const pm25Val = parsePm25(opt.aqi_risk)
-            const penalty = computeDssPenalty(opt)
             const lateTone = getLateTone(pLateVal)
             const depHHMM = normalizeTimeHHMM(departureTime || summary?.planned_departure, '07:30')
             const estArrival = computeEstimatedArrival(depHHMM, durVal)
@@ -272,12 +272,12 @@ export default function ResultsGrid({
             const timeDiff = Math.round(durVal - selectedDurVal)
             const diffLabel =
               opt.key === selectedOption.key
-                ? 'Pilihan Anda saat ini'
+                ? `Est. tiba ${estArrival} WIB`
                 : timeDiff > 0
-                  ? `+${timeDiff} mnt lebih lama`
+                  ? `+${timeDiff} mnt • Tiba ${estArrival}`
                   : timeDiff < 0
-                    ? `${Math.abs(timeDiff)} mnt lebih cepat`
-                    : 'Waktu tempuh setara'
+                    ? `Hemat ${Math.abs(timeDiff)} mnt • Tiba ${estArrival}`
+                    : `Waktu setara • Tiba ${estArrival}`
 
             const co2Text =
               co2Val > 1000 ? `${(co2Val / 1000).toFixed(2)} kg` : `${Math.round(co2Val)} g`
@@ -324,24 +324,24 @@ export default function ResultsGrid({
                           </span>
                           {isWinner && (
                             <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-medium">
-                              Rekomendasi Utama
+                              Terbaik
                             </span>
                           )}
                           {isSelected && (
                             <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/10 text-zinc-300 text-[10px] font-medium">
-                              Dipilih
+                              Pilihan Anda
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-zinc-500 mt-0.5">{diffLabel}</p>
+                        <p className="text-xs text-zinc-400 mt-0.5">{diffLabel}</p>
                       </div>
                     </div>
 
-                    {/* Surface Core Numbers */}
-                    <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-5 pl-12 sm:pl-0">
+                    {/* Scannable Core Numbers */}
+                    <div className="flex items-center justify-between sm:justify-end gap-3.5 sm:gap-5 pl-12 sm:pl-0">
                       <div className="text-left sm:text-right">
                         <span className="block text-[10px] uppercase tracking-wider text-zinc-500">
-                          Durasi
+                          Estimasi
                         </span>
                         <span className="font-mono text-base sm:text-lg font-semibold text-zinc-50 tabular-nums">
                           {formatDuration(durVal)}
@@ -350,16 +350,16 @@ export default function ResultsGrid({
 
                       <div className="text-left sm:text-right">
                         <span className="block text-[10px] uppercase tracking-wider text-zinc-500">
-                          Risiko
+                          Status Tiba
                         </span>
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 mt-0.5 rounded-md border font-mono text-xs font-medium tabular-nums ${lateTone.badge}`}
+                          className={`inline-flex items-center px-2 py-0.5 mt-0.5 rounded-md border text-[11px] font-medium whitespace-nowrap ${lateTone.badge}`}
                         >
-                          {Math.round(pLateVal * 100)}%
+                          {lateTone.summaryLabel}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1 text-xs text-zinc-500 shrink-0">
+                      <div className="flex items-center text-zinc-500 shrink-0">
                         <ChevronDown
                           className={`w-4 h-4 transition-transform duration-300 ${
                             isExpanded ? 'rotate-180 text-emerald-400' : 'text-zinc-500'
@@ -369,7 +369,7 @@ export default function ResultsGrid({
                     </div>
                   </button>
 
-                  {/* Clean Save-to-Note Action on Selected / Recommended Modes */}
+                  {/* Save-to-Note Action (Preserved) */}
                   {showPrimarySaveBtn && (
                     <div className="pl-12 sm:pl-2 sm:border-l sm:border-white/[0.08] flex items-center gap-2 shrink-0">
                       {isJustSaved && !isSavingThis ? (
@@ -410,7 +410,7 @@ export default function ResultsGrid({
                   )}
                 </div>
 
-                {/* Compact Inline Mini-Form (Receipt Stub Style — No Heavy Modal) */}
+                {/* Compact Inline Mini-Form for Trip Notes */}
                 <div className="disclosure-grid" data-open={isSavingThis ? 'true' : 'false'}>
                   <div className="disclosure-inner">
                     <form
@@ -430,21 +430,21 @@ export default function ResultsGrid({
                             <ReceiptText className="w-3 h-3" />
                             NOTA {shortMode.toUpperCase()}
                           </span>
-                          <span className="text-zinc-600">•</span>
+                          <span className="text-zinc-600">&bull;</span>
                           <span className="tabular-nums">
-                            {depHHMM} → {estArrival} WIB
+                            {depHHMM} &rarr; {estArrival} WIB
                           </span>
-                          <span className="text-zinc-600">•</span>
+                          <span className="text-zinc-600">&bull;</span>
                           <span className="tabular-nums text-zinc-400">
                             {formatTripDuration(durVal)}
                           </span>
-                          <span className="text-zinc-600">•</span>
+                          <span className="text-zinc-600">&bull;</span>
                           <span
                             className={`tabular-nums ${
                               lateTone.label === 'Rendah' ? 'text-emerald-300' : 'text-amber-300'
                             }`}
                           >
-                            Risiko {Math.round(pLateVal * 100)}%
+                            {lateTone.summaryLabel}
                           </span>
                         </div>
 
@@ -468,7 +468,7 @@ export default function ResultsGrid({
                           value={noteDraft}
                           onChange={(e) => setNoteDraft(e.target.value)}
                           maxLength={240}
-                          placeholder="Catatan kecil (opsional) — misal: Meeting kelompok di kampus, bawa jas hujan"
+                          placeholder="Catatan singkat (opsional) — misal: Bawa jas hujan"
                           className="flex-1 min-w-0 px-3 py-1.5 rounded-md bg-[#13161b] border border-white/10 focus:border-emerald-500/45 focus:outline-none text-xs text-zinc-100 placeholder:text-zinc-500"
                         />
                         <div className="flex items-center justify-end gap-1.5 shrink-0">
@@ -495,17 +495,16 @@ export default function ResultsGrid({
                   </div>
                 </div>
 
-                {/* Progressive Disclosure Expanded Details (GPU grid-template-rows) */}
+                {/* Progressive Disclosure Expanded Details */}
                 <div className="disclosure-grid" data-open={isExpanded ? 'true' : 'false'}>
                   <div className="disclosure-inner">
                     <div className="px-4 pb-4 sm:px-5 sm:pb-5 pt-1">
                       <div className="rounded-lg bg-[#0e1013] border border-white/[0.08] overflow-hidden divide-y divide-white/[0.08]">
-                        {/* 3 Detailed Metrics with Clean Proportional Bars */}
                         <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08]">
                           <div className="p-3.5 space-y-2">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="text-zinc-400">Risiko Terlambat</span>
-                              <span className="font-medium text-zinc-100 tabular-nums">
+                              <span className="text-zinc-400">Risiko Telat</span>
+                              <span className="font-mono font-medium text-zinc-100 tabular-nums">
                                 {Math.round(pLateVal * 100)}% ({lateTone.label})
                               </span>
                             </div>
@@ -519,8 +518,8 @@ export default function ResultsGrid({
 
                           <div className="p-3.5 space-y-2">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="text-zinc-400">Emisi Karbon (CO₂)</span>
-                              <span className="font-medium text-zinc-100 tabular-nums">
+                              <span className="text-zinc-400">Emisi CO₂</span>
+                              <span className="font-mono font-medium text-zinc-100 tabular-nums">
                                 {co2Text}
                               </span>
                             </div>
@@ -539,7 +538,7 @@ export default function ResultsGrid({
                           <div className="p-3.5 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                               <span className="text-zinc-400">Paparan PM2.5</span>
-                              <span className="font-medium text-zinc-100 tabular-nums">
+                              <span className="font-mono font-medium text-zinc-100 tabular-nums">
                                 {pm25Val.toFixed(1)} µg/m³
                               </span>
                             </div>
@@ -556,26 +555,20 @@ export default function ResultsGrid({
                           </div>
                         </div>
 
-                        {/* Contextual Explanation & Score */}
                         <div className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-zinc-400">
                           <p className="leading-relaxed">
-                            {opt.detail || opt.aqi_risk || 'Estimasi dihitung berdasarkan kondisi rute dan cuaca terkini.'}
+                            {opt.detail || opt.aqi_risk || 'Estimasi sesuai rute dan cuaca jam berangkat.'}
                           </p>
-                          <div className="flex items-center gap-3 shrink-0">
-                            <span className="text-[11px] text-zinc-500 tabular-nums whitespace-nowrap">
-                              Indeks penalti: <strong className="text-zinc-200">{penalty}</strong>
-                            </span>
-                            {!showPrimarySaveBtn && onSaveNote && (
-                              <button
-                                type="button"
-                                onClick={() => handleToggleSaveForm(opt.key)}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] text-[11px] text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer whitespace-nowrap"
-                              >
-                                <BookmarkPlus className="w-3 h-3" />
-                                <span>{isJustSaved ? 'Tersimpan' : 'Simpan ke Nota'}</span>
-                              </button>
-                            )}
-                          </div>
+                          {!showPrimarySaveBtn && onSaveNote && (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSaveForm(opt.key)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] text-[11px] text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer whitespace-nowrap self-start sm:self-center shrink-0"
+                            >
+                              <BookmarkPlus className="w-3 h-3" />
+                              <span>{isJustSaved ? 'Tersimpan' : 'Simpan ke Nota'}</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

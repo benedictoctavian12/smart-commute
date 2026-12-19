@@ -1,43 +1,35 @@
-import { useEffect, useRef, useState } from 'react'
-
-function prefersReducedMotion() {
-  return (
-    typeof window !== 'undefined' &&
-    Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  )
-}
+import { useReplayInView } from './useReplayInView'
 
 /**
- * Lightweight viewport scroll-reveal container using IntersectionObserver.
- * Honors prefers-reduced-motion by rendering immediately without transform transitions.
+ * Lightweight replayable viewport scroll-reveal container.
+ * Uses GPU-friendly opacity + translateY transitions (600ms ease-out).
+ * Replays smoothly whenever entering/leaving viewport (scroll down & scroll back up).
+ * Note: Never wrap interactive map containers (CommuteMap) with this component.
  */
-export default function ScrollReveal({ children, delay = 0, className = '' }) {
-  const ref = useRef(null)
-  const [visible, setVisible] = useState(() => prefersReducedMotion())
+export default function ScrollReveal({
+  children,
+  delay = 0,
+  className = '',
+  threshold = 0.12,
+  rootMargin = '-20px 0px -20px 0px',
+}) {
+  const { ref, inView, bypassMotion } = useReplayInView({ threshold, rootMargin })
 
-  useEffect(() => {
-    if (visible) return undefined
-    const el = ref.current
-    if (!el || typeof IntersectionObserver === 'undefined') return undefined
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setVisible(true)
-          observer.disconnect()
-        }
-      },
-      { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
+  if (bypassMotion) {
+    return (
+      <div ref={ref} className={className}>
+        {children}
+      </div>
     )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [visible])
+  }
 
   return (
     <div
       ref={ref}
-      className={`${visible ? 'reveal-visible' : 'reveal-hidden'} ${className}`}
-      style={delay > 0 && visible ? { transitionDelay: `${delay}ms` } : undefined}
+      className={`transform-gpu transition-[opacity,transform] duration-[600ms] ease-out will-change-[opacity,transform] ${
+        inView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
+      } ${className}`}
+      style={delay > 0 && inView ? { transitionDelay: `${delay}ms` } : undefined}
     >
       {children}
     </div>

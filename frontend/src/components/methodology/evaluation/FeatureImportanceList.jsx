@@ -1,3 +1,4 @@
+import { useReplayInView } from '../../three/useReplayInView'
 import { toSafeNumber } from './formatters'
 
 const FEATURE_LABELS = {
@@ -22,6 +23,8 @@ const FEATURE_LABELS = {
 }
 
 export default function FeatureImportanceList({ importances, barTone = 'emerald' }) {
+  const { ref, inView } = useReplayInView({ threshold: 0.12 })
+
   const entries = importances
     ? Object.entries(importances)
         .map(([k, v]) => [k, toSafeNumber(v, 0)])
@@ -39,10 +42,10 @@ export default function FeatureImportanceList({ importances, barTone = 'emerald'
       : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
 
   return (
-    <div className="p-4 bg-[#101318] space-y-3">
+    <div ref={ref} className="p-4 bg-[#101318] space-y-3">
       <div className="flex items-center justify-between text-[11px]">
         <span className="font-medium uppercase tracking-wider text-zinc-400">
-          Faktor Dominan
+          Faktor Dominan (Feature Importance)
         </span>
         <span className="font-mono text-[10px] text-zinc-500">Bobot (%)</span>
       </div>
@@ -56,7 +59,7 @@ export default function FeatureImportanceList({ importances, barTone = 'emerald'
           return (
             <div
               key={key}
-              className="grid grid-cols-[minmax(108px,145px)_minmax(0,1fr)_44px] sm:grid-cols-[185px_minmax(0,1fr)_52px] items-center gap-2.5"
+              className="grid grid-cols-[minmax(100px,135px)_minmax(0,1fr)_42px] sm:grid-cols-[185px_minmax(0,1fr)_52px] items-center gap-2.5"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span
@@ -99,13 +102,13 @@ export default function FeatureImportanceList({ importances, barTone = 'emerald'
                 <rect
                   x="0"
                   y="3"
-                  width={(relWidth / 100) * 240}
+                  width={inView ? (relWidth / 100) * 240 : 0}
                   height="8"
                   rx="4"
                   fill={fillHex}
                   fillOpacity={opacity}
                   className="fi-bar-grow"
-                  style={{ transitionDelay: `${idx * 45}ms` }}
+                  style={{ transitionDelay: `${idx * 55}ms` }}
                 />
               </svg>
 

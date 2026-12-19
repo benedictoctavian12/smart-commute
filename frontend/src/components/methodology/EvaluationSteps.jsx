@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchMlStatus } from '../../api/commuteApi'
+import ScrollReveal from '../three/ScrollReveal'
 import { ClassifierModelCard, RegressorModelCard } from './evaluation'
 import { FactorRadarChartSvg, SmoothAreaLineChartSvg } from './evaluation/SvgMetricsCharts'
 import { SHORT_FEATURE_LABELS, toSafeNumber } from './evaluation/formatters'
@@ -110,26 +111,30 @@ export default function EvaluationSteps({ onStatusLoaded }) {
         </div>
       )}
 
-      {/* Investment-Dashboard Highlight Row: Smooth Area Risk Trend + 5-Axis Factor Radar */}
+      {/* Highlight Row: Smooth Area Risk Trend + 5-Axis Factor Radar */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 rounded-xl bg-[#13161b] border border-white/10 p-4 sm:p-5">
-          <SmoothAreaLineChartSvg
-            points={HOURLY_RISK_TREND}
-            title="Tren Risiko Telat per Jam Berangkat"
-            valueSuffix="%"
-            tone="emerald"
-            maxY={100}
-            yTicks={[0, 25, 50, 75, 100]}
-          />
-        </div>
+        <ScrollReveal delay={70} className="lg:col-span-7">
+          <div className="h-full rounded-xl bg-[#13161b] border border-white/10 p-4 sm:p-5">
+            <SmoothAreaLineChartSvg
+              points={HOURLY_RISK_TREND}
+              title="Tren Risiko Telat per Jam"
+              valueSuffix="%"
+              tone="emerald"
+              maxY={100}
+              yTicks={[0, 25, 50, 75, 100]}
+            />
+          </div>
+        </ScrollReveal>
 
-        <div className="lg:col-span-5 rounded-xl bg-[#13161b] border border-white/10 p-4 sm:p-5">
-          <FactorRadarChartSvg
-            axes={radarAxes}
-            tone="emerald"
-            title="Radar Faktor Dominan"
-          />
-        </div>
+        <ScrollReveal delay={120} className="lg:col-span-5">
+          <div className="h-full rounded-xl bg-[#13161b] border border-white/10 p-4 sm:p-5">
+            <FactorRadarChartSvg
+              axes={radarAxes}
+              tone="emerald"
+              title="Radar Faktor Dominan"
+            />
+          </div>
+        </ScrollReveal>
       </div>
 
       {/* Expandable 3-Model Evaluation Accordion Cards */}
@@ -140,33 +145,35 @@ export default function EvaluationSteps({ onStatusLoaded }) {
           ))}
         </div>
       ) : (
-        <div className="space-y-3.5">
-          <div className="flex items-center justify-between px-1 text-[11px]">
-            <span className="uppercase tracking-wider text-zinc-400 font-medium">
-              Detail 3 Model Ensemble
-            </span>
-            <span className="font-mono text-zinc-500">Klik kartu untuk membuka grafik</span>
-          </div>
+        <ScrollReveal delay={90}>
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between px-1 text-[11px]">
+              <span className="uppercase tracking-wider text-zinc-400 font-medium">
+                Detail 3 Model Ensemble
+              </span>
+              <span className="font-mono text-zinc-500">Klik kartu untuk buka/tutup grafik</span>
+            </div>
 
-          <RegressorModelCard
-            title="Congestion RF Regressor"
-            badgeText="MODEL 01"
-            modelData={congestionModel}
-            unitLabel="x"
-            defaultOpen
-          />
-          <RegressorModelCard
-            title="Air Quality PM2.5 Regressor"
-            badgeText="MODEL 02"
-            modelData={aqModel}
-            unitLabel="µg/m³"
-          />
-          <ClassifierModelCard
-            title="Delay Risk Classifier"
-            badgeText="MODEL 03"
-            modelData={delayModel}
-          />
-        </div>
+            <RegressorModelCard
+              title="Congestion RF Regressor"
+              badgeText="MODEL 01"
+              modelData={congestionModel}
+              unitLabel="x"
+              defaultOpen
+            />
+            <RegressorModelCard
+              title="Air Quality PM2.5 Regressor"
+              badgeText="MODEL 02"
+              modelData={aqModel}
+              unitLabel="µg/m³"
+            />
+            <ClassifierModelCard
+              title="Delay Risk Classifier"
+              badgeText="MODEL 03"
+              modelData={delayModel}
+            />
+          </div>
+        </ScrollReveal>
       )}
     </div>
   )

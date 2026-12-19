@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
-import { MapPin, X } from 'lucide-react'
+import { Lock, MapPin, Unlock, X } from 'lucide-react'
 import ControlPanel from './ControlPanel'
 import RoutePills from './commutemap/RoutePills'
 import RouteLayers from './commutemap/RouteLayers'
@@ -13,8 +13,16 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
 })
 
-function MapController({ centerCoords, originCoords, destCoords }) {
+function MapController({ centerCoords, originCoords, destCoords, scrollZoomEnabled }) {
   const map = useMap()
+
+  useEffect(() => {
+    if (scrollZoomEnabled) {
+      map.scrollWheelZoom.enable()
+    } else {
+      map.scrollWheelZoom.disable()
+    }
+  }, [map, scrollZoomEnabled])
 
   useEffect(() => {
     const syncViewport = (animate = true) => {
@@ -81,6 +89,9 @@ export default function CommuteMap(props) {
     sidePanel = null,
   } = props
 
+  // Default false agar scroll halaman long-scroll tidak bentrok dengan zoom roda mouse peta
+  const [scrollZoomEnabled, setScrollZoomEnabled] = useState(false)
+
   const isPicking = pickingTarget === 'origin' || pickingTarget === 'destination'
   const isPickingOrigin = pickingTarget === 'origin'
 
@@ -103,7 +114,7 @@ export default function CommuteMap(props) {
         loading={loading}
       />
 
-      {/* 2. Frame Peta Ramping Terpadu + Panel Vertikal 3 Model ML (Desktop 1 Layar) */}
+      {/* 2. Frame Peta Ramping Terpadu + Panel Vertikal 3 Model ML (Desktop 1 Layar, <lg Vertikal) */}
       <div
         className={
           sidePanel
@@ -112,7 +123,7 @@ export default function CommuteMap(props) {
         }
       >
         <div
-          className={`rounded-xl bg-[#13161b] border overflow-hidden flex flex-col transition-colors ${
+          className={`min-w-0 rounded-xl bg-[#13161b] border overflow-hidden flex flex-col transition-colors ${
             isPicking
               ? isPickingOrigin
                 ? 'border-emerald-500/60'
@@ -120,16 +131,16 @@ export default function CommuteMap(props) {
               : 'border-white/10'
           }`}
         >
-          {/* Dedicated Map Toolbar Header (Status Rute Aktif + Pilihan Jalur) */}
-          <div className="px-4 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#101318]">
-            <div className="flex items-center gap-2.5 min-w-0 text-xs">
+          {/* Dedicated Map Toolbar Header (Status Rute Aktif + Pilihan Jalur + Toggle Wheel Zoom) */}
+          <div className="px-3.5 sm:px-4 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5 bg-[#101318]">
+            <div className="flex items-center gap-2 min-w-0 text-xs">
               <span className="relative flex h-2 w-2 shrink-0">
                 <span className="animate-live-breath absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
               {activeRoute ? (
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-                  <span className="text-zinc-200 font-medium truncate max-w-[220px] sm:max-w-[320px]">
+                  <span className="text-zinc-200 font-medium truncate max-w-[180px] sm:max-w-[290px]">
                     {activeRoute.label}
                   </span>
                   <span className="text-zinc-600">&bull;</span>
@@ -142,20 +153,44 @@ export default function CommuteMap(props) {
                   </span>
                 </div>
               ) : (
-                <span className="text-zinc-400">Menyiapkan pratinjau jalur peta...</span>
+                <span className="text-zinc-400">Menyiapkan pratinjau jalur...</span>
               )}
             </div>
 
-            {/* Pilihan Rute Alternatif di dalam Toolbar Header (tidak menabrak peta/banner) */}
-            <RoutePills
-              routesPreview={routesPreview}
-              selectedRouteId={selectedRouteId}
-              onSelectRoute={onSelectRoute}
-              disabled={isPicking}
-            />
+            <div className="flex items-center gap-2 flex-wrap">
+              <RoutePills
+                routesPreview={routesPreview}
+                selectedRouteId={selectedRouteId}
+                onSelectRoute={onSelectRoute}
+                disabled={isPicking}
+              />
+
+              <button
+                type="button"
+                onClick={() => setScrollZoomEnabled((prev) => !prev)}
+                aria-pressed={scrollZoomEnabled}
+                title={
+                  scrollZoomEnabled
+                    ? 'Nonaktifkan scroll-zoom peta agar gulir halaman mulus'
+                    : 'Aktifkan scroll-zoom peta dengan roda mouse'
+                }
+                className={`hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[10.5px] font-medium transition-colors cursor-pointer ${
+                  scrollZoomEnabled
+                    ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                    : 'bg-white/[0.03] hover:bg-white/[0.07] border-white/10 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {scrollZoomEnabled ? (
+                  <Unlock className="w-3 h-3 shrink-0" />
+                ) : (
+                  <Lock className="w-3 h-3 shrink-0" />
+                )}
+                <span>Scroll Zoom</span>
+              </button>
+            </div>
           </div>
 
-          {/* Dedicated Mode Pilih Titik Banner (Smooth Expand/Collapse di atas kanvas peta) */}
+          {/* Dedicated Mode Pilih Titik Banner */}
           <div className="disclosure-grid" data-open={isPicking ? 'true' : 'false'}>
             <div className="disclosure-inner">
               <div
@@ -173,8 +208,8 @@ export default function CommuteMap(props) {
                   />
                   <p className="text-xs font-medium text-zinc-100 truncate">
                     {isPickingOrigin
-                      ? 'Mode Pilih Titik Asal aktif — klik titik pada peta di bawah untuk meletakkan pin A.'
-                      : 'Mode Pilih Titik Tujuan aktif — klik titik pada peta di bawah untuk meletakkan pin B.'}
+                      ? 'Klik titik pada peta untuk memilih lokasi Asal (A).'
+                      : 'Klik titik pada peta untuk memilih lokasi Tujuan (B).'}
                   </p>
                 </div>
                 <button
@@ -189,17 +224,16 @@ export default function CommuteMap(props) {
             </div>
           </div>
 
-          {/* Kanvas Peta Leaflet (Touch-Isolated dari Card-Swap) */}
+          {/* Kanvas Peta Leaflet (Tanpa opacity-0 reset, scrollWheelZoom terkendali) */}
           <div
-            data-no-card-swap="true"
-            className={`relative w-full h-[340px] sm:h-[400px] lg:h-[420px] flex-1 bg-[#0e1013] touch-none ${
+            className={`relative w-full h-[330px] sm:h-[400px] lg:h-[420px] flex-1 bg-[#0e1013] ${
               isPicking ? 'map-picking-cursor' : ''
             }`}
           >
             <MapContainer
               center={originCoords || [-6.1754, 106.8272]}
               zoom={12}
-              scrollWheelZoom={true}
+              scrollWheelZoom={false}
               className="w-full h-full z-0"
             >
               <TileLayer
@@ -211,6 +245,7 @@ export default function CommuteMap(props) {
                 centerCoords={activeFocus}
                 originCoords={originCoords}
                 destCoords={destCoords}
+                scrollZoomEnabled={scrollZoomEnabled}
               />
               <MapPicker
                 pickingTarget={pickingTarget}
@@ -223,24 +258,24 @@ export default function CommuteMap(props) {
             </MapContainer>
           </div>
 
-          {/* Clean Frame Footer Legend (di luar peta agar tidak menutup kanvas) */}
-          <div className="px-4 py-2 border-t border-white/10 bg-[#101318] flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
-            <div className="flex flex-wrap items-center gap-4">
+          {/* Clean Frame Footer Legend */}
+          <div className="px-3.5 sm:px-4 py-2 border-t border-white/10 bg-[#101318] flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+            <div className="flex flex-wrap items-center gap-3.5">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                Jalan &amp; Akses
+                Jalan
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-amber-400" />
-                Jalur Rel KRL
+                Rel KRL
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-zinc-200 border border-zinc-600" />
-                Stasiun Transit
+                Stasiun
               </span>
             </div>
             <span className="text-zinc-500">
-              Geser marker A atau B langsung di peta untuk penyesuaian titik
+              Geser pin A/B atau gunakan tombol + / &minus; untuk zoom
             </span>
           </div>
         </div>

@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Cpu, Database, RefreshCw } from 'lucide-react'
+import { ArrowDownRight, ChevronDown, Cpu, Database, RefreshCw } from 'lucide-react'
 import { fetchMlStatus, triggerMlRetrain } from '../../api/commuteApi'
-import {
-  formatFixedMetric,
-  formatSafeInt,
-  toSafeNumber,
-} from '../methodology/evaluation/formatters'
+import { formatSafeInt, toSafeNumber } from '../methodology/evaluation/formatters'
 
 function resolveValidPct(value, fallback) {
   if (value === null || value === undefined || value === '') return fallback
@@ -36,7 +32,7 @@ function ModelSparklineSvg({ id, points = [], tone = 'emerald', isSpinning = fal
   return (
     <svg
       viewBox="0 0 74 24"
-      className={`w-[74px] h-6 shrink-0 overflow-visible ${isSpinning ? 'animate-pulse' : ''}`}
+      className={`w-[74px] h-auto shrink-0 overflow-visible ${isSpinning ? 'animate-pulse' : ''}`}
       aria-hidden="true"
     >
       <defs>
@@ -59,7 +55,7 @@ function ModelSparklineSvg({ id, points = [], tone = 'emerald', isSpinning = fal
   )
 }
 
-export default function MlModelsSidePanel() {
+export default function MlModelsSidePanel({ onNavigateEvaluasi }) {
   const [mlStatus, setMlStatus] = useState(null)
   const [loadingStatus, setLoadingStatus] = useState(true)
   const [retraining, setRetraining] = useState(false)
@@ -137,24 +133,24 @@ export default function MlModelsSidePanel() {
 
     const congestionAcc = resolveValidPct(
       congestion?.accuracy_pct ?? congestion?.accuracy_percentage,
-      98.27
+      98.2
     )
-    const aqAcc = resolveValidPct(aq?.accuracy_pct, 99.55)
+    const aqAcc = resolveValidPct(aq?.accuracy_pct, 99.5)
     const delayAcc = resolveValidPct(
       delay?.accuracy_pct ??
         (delay?.accuracy != null ? toSafeNumber(delay.accuracy, 0) * 100 : null),
-      97.36
+      97.3
     )
 
     return [
       {
         id: 'congestion',
-        tag: 'M01',
-        name: 'Congestion',
-        algo: congestion?.model_type || 'RF Regressor',
-        pct: congestionAcc,
+        tag: '01',
+        name: 'Prediksi Macet',
+        role: 'Estimasi kepadatan jalan per jam',
+        statusText: retraining ? 'Melatih...' : 'Aktif',
         tone: 'emerald',
-        headline: `${congestionAcc.toFixed(1)}%`,
+        samples: formatSafeInt(congestion?.total_records ?? congestion?.dataset_size, 0),
         spark: [
           congestionAcc - 4.2,
           congestionAcc - 2.9,
@@ -163,32 +159,15 @@ export default function MlModelsSidePanel() {
           congestionAcc - 0.4,
           congestionAcc,
         ],
-        details: [
-          {
-            k: 'R² Score',
-            v: congestion?.r2_score != null ? formatFixedMetric(congestion.r2_score, 4) : '0.9827',
-          },
-          {
-            k: 'MAE / RMSE',
-            v:
-              congestion?.mae != null
-                ? `${formatFixedMetric(congestion.mae, 3)} / ${formatFixedMetric(congestion.rmse, 3)}x`
-                : 'Traffic mult',
-          },
-          {
-            k: 'Sampel',
-            v: `${formatSafeInt(congestion?.total_records ?? congestion?.dataset_size).toLocaleString('en-US')}`,
-          },
-        ],
       },
       {
         id: 'pm25',
-        tag: 'M02',
-        name: 'PM2.5 Air',
-        algo: aq?.model_type || 'GBR Open-Meteo',
-        pct: aqAcc,
+        tag: '02',
+        name: 'Kualitas Udara',
+        role: 'Prakiraan paparan PM2.5 koridor',
+        statusText: retraining ? 'Melatih...' : 'Aktif',
         tone: 'emerald',
-        headline: `${aqAcc.toFixed(1)}%`,
+        samples: formatSafeInt(aq?.total_records ?? aq?.dataset_size, 0),
         spark: [
           aqAcc - 3.1,
           aqAcc - 2.4,
@@ -197,33 +176,15 @@ export default function MlModelsSidePanel() {
           aqAcc - 0.3,
           aqAcc,
         ],
-        details: [
-          {
-            k: 'R² Score',
-            v: aq?.r2_score != null ? formatFixedMetric(aq.r2_score, 4) : '0.9955',
-          },
-          {
-            k: 'MAE / RMSE',
-            v:
-              aq?.mae != null
-                ? `${formatFixedMetric(aq.mae, 2)} / ${formatFixedMetric(aq.rmse, 2)} µg`
-                : 'Paparan PM2.5',
-          },
-          {
-            k: 'Sampel',
-            v: `${formatSafeInt(aq?.total_records ?? aq?.dataset_size).toLocaleString('en-US')}`,
-          },
-        ],
       },
       {
         id: 'delay',
-        tag: 'M03',
-        name: 'Delay Risk',
-        algo: delay?.model_type || 'Calibrated Clf',
-        pct: delayAcc,
+        tag: '03',
+        name: 'Risiko Telat',
+        role: 'Peluang melewati target tiba',
+        statusText: retraining ? 'Melatih...' : 'Aktif',
         tone: 'amber',
-        headline:
-          delay?.roc_auc != null ? `AUC ${formatFixedMetric(delay.roc_auc, 2)}` : `${delayAcc.toFixed(1)}%`,
+        samples: formatSafeInt(delay?.total_records ?? delay?.dataset_size, 0),
         spark: [
           delayAcc - 5.1,
           delayAcc - 3.4,
@@ -232,26 +193,9 @@ export default function MlModelsSidePanel() {
           delayAcc - 0.6,
           delayAcc,
         ],
-        details: [
-          {
-            k: 'Accuracy',
-            v: `${delayAcc.toFixed(2)}%`,
-          },
-          {
-            k: 'Prec / Rec',
-            v:
-              delay?.precision != null
-                ? `${(toSafeNumber(delay.precision, 0) * 100).toFixed(1)}% / ${(toSafeNumber(delay.recall, 0) * 100).toFixed(1)}%`
-                : 'Calibrated',
-          },
-          {
-            k: 'Sampel',
-            v: `${formatSafeInt(delay?.total_records ?? delay?.dataset_size).toLocaleString('en-US')}`,
-          },
-        ],
       },
     ]
-  }, [mlStatus])
+  }, [mlStatus, retraining])
 
   const totalDatasetRecords = useMemo(() => {
     const c =
@@ -283,7 +227,7 @@ export default function MlModelsSidePanel() {
 
   return (
     <aside
-      aria-label="Ringkasan 3 Model ML"
+      aria-label="Status 3 Model Prediksi"
       className="h-full rounded-xl bg-[#13161b] border border-white/10 overflow-hidden flex flex-col divide-y divide-white/10"
     >
       {/* Compact Header */}
@@ -291,7 +235,7 @@ export default function MlModelsSidePanel() {
         <div className="flex items-center gap-2 min-w-0">
           <Cpu className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <h3 className="text-xs font-semibold text-zinc-100 truncate">
-            3 Model ML
+            Status 3 Model
           </h3>
         </div>
 
@@ -308,7 +252,7 @@ export default function MlModelsSidePanel() {
         </span>
       </div>
 
-      {/* Expandable 3-Model Sparkline Stack (Progressive Disclosure) */}
+      {/* Clean 3-Model Status Stack (Technical R²/RMSE/AUC live in #evaluasi) */}
       <div className="flex-1 flex flex-col divide-y divide-white/[0.08]">
         {models.map((model) => {
           const isOpen = expandedModelId === model.id
@@ -328,11 +272,11 @@ export default function MlModelsSidePanel() {
                     </span>
                   </div>
                   <p
-                    className={`font-mono text-sm font-semibold tabular-nums ${
-                      model.tone === 'amber' ? 'text-amber-300' : 'text-emerald-300'
+                    className={`text-[11px] font-medium ${
+                      model.tone === 'amber' ? 'text-amber-300/90' : 'text-emerald-300/90'
                     }`}
                   >
-                    {model.headline}
+                    {model.statusText}
                   </p>
                 </div>
 
@@ -351,26 +295,18 @@ export default function MlModelsSidePanel() {
                 </div>
               </button>
 
-              {/* Click-to-Expand Model Details */}
+              {/* Click-to-Expand Plain-Language Summary */}
               <div className="disclosure-grid" data-open={isOpen ? 'true' : 'false'}>
                 <div className="disclosure-inner">
                   <div className="px-3.5 pb-3 pt-0.5">
                     <div className="rounded-lg bg-[#0e1013] border border-white/[0.08] px-2.5 py-2 space-y-1.5 text-[11px]">
-                      <div className="flex items-center justify-between gap-2 text-zinc-500 pb-1 border-b border-dashed border-white/10">
-                        <span>Engine</span>
-                        <span className="font-mono text-[10px] text-zinc-300 truncate">
-                          {model.algo}
+                      <p className="text-zinc-300 leading-snug">{model.role}</p>
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-dashed border-white/10 font-mono text-[10px] text-zinc-400 tabular-nums">
+                        <span>Sampel latih</span>
+                        <span className="text-zinc-200">
+                          {model.samples > 0 ? model.samples.toLocaleString('en-US') : 'Aktif'}
                         </span>
                       </div>
-                      {model.details.map((row) => (
-                        <div
-                          key={row.k}
-                          className="flex items-center justify-between gap-2 font-mono text-[10.5px] tabular-nums"
-                        >
-                          <span className="text-zinc-500">{row.k}</span>
-                          <span className="text-zinc-200">{row.v}</span>
-                        </div>
-                      ))}
                     </div>
                   </div>
                 </div>
@@ -422,6 +358,17 @@ export default function MlModelsSidePanel() {
           <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${retraining ? 'animate-spin' : ''}`} />
           <span>{retraining ? 'Melatih 3 Model...' : 'Retrain / Refresh Dataset'}</span>
         </button>
+
+        {onNavigateEvaluasi && (
+          <button
+            type="button"
+            onClick={onNavigateEvaluasi}
+            className="w-full inline-flex items-center justify-center gap-1 text-[11px] text-zinc-500 hover:text-emerald-300 transition-colors cursor-pointer pt-0.5"
+          >
+            <span>Lihat grafik evaluasi model</span>
+            <ArrowDownRight className="w-3 h-3" />
+          </button>
+        )}
       </div>
     </aside>
   )

@@ -1,48 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { ArrowRight, ArrowUp, Compass } from 'lucide-react'
 import Navbar from './components/layout/Navbar'
 import SideNavRail from './components/layout/SideNavRail'
 import TripNotesDrawer from './components/layout/TripNotesDrawer'
-import {
-  CorridorDriftBackdrop,
-  SignalLatticeBackdrop,
-} from './components/layout/SectionBackdrops'
+import { CorridorDriftBackdrop } from './components/layout/SectionBackdrops'
 import Home from './components/home/Home'
 import Simulator from './components/simulator/Simulator'
+import AnalysisRevealStage from './components/simulator/AnalysisRevealStage'
+import TelemetryBanner from './components/simulator/TelemetryBanner'
+import ResultsGrid from './components/simulator/ResultsGrid'
 import Methodology from './components/methodology/Methodology'
 import GlassyLoader from './components/layout/GlassyLoader'
 import LiteModeProvider from './components/three/LiteModeProvider'
+import ScrollReveal from './components/three/ScrollReveal'
 import { useLiteMode } from './components/three/use3DPerformance'
 import { useCommuteSimulator } from './hooks/UseCommuteSimulator'
 import { useTripNotes } from './hooks/useTripNotes'
 
-const PAGE_IDS = ['beranda', 'simulasi', 'metodologi']
-const SWAP_DURATION_MS = 540
-const SWAP_COOLDOWN_MS = 720
-const EDGE_SETTLE_MS = 220
+const SECTION_IDS = ['beranda', 'simulasi', 'hasil', 'evaluasi', 'markov', 'hmm']
 
 function prefersReducedMotion() {
   return (
     typeof window !== 'undefined' &&
     Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   )
-}
-
-function isProtectedScrollTarget(target) {
-  if (!target || typeof target.closest !== 'function') return false
-  return Boolean(
-    target.closest(
-      '.leaflet-container, input, textarea, select, [contenteditable="true"], [data-no-card-swap="true"]'
-    )
-  )
-}
-
-function isEditableElement(el) {
-  if (!el) return false
-  const tag = el.tagName?.toLowerCase()
-  if (tag === 'input' || tag === 'textarea' || tag === 'select') return true
-  if (el.isContentEditable) return true
-  return Boolean(el.closest && el.closest('.leaflet-container'))
 }
 
 function LiteModeToggle() {
@@ -53,413 +34,135 @@ function LiteModeToggle() {
       onClick={toggleLiteMode}
       aria-pressed={liteMode}
       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-white/10 bg-[#13161b] hover:bg-[#181c22] text-[11px] text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
-      title="Aktifkan Lite Mode untuk menonaktifkan animasi latar dan transisi kartu"
+      title="Aktifkan Lite Mode untuk menonaktifkan animasi scroll dan latar"
     >
       <span
         className={`w-1.5 h-1.5 rounded-full ${
           liteMode ? 'bg-zinc-500' : 'bg-emerald-400 animate-live-breath'
         }`}
       />
-      <span>{liteMode ? 'Lite Mode: Aktif' : 'Animasi 3D/Latar: Aktif'}</span>
+      <span>{liteMode ? 'Lite Mode: Aktif' : 'Animasi: Aktif'}</span>
     </button>
-  )
-}
-
-function PageCardFooter({ pageId, onNavigate }) {
-  return (
-    <footer className="mt-auto w-full border-t border-white/[0.08] bg-[#0b0d10]/85 py-6 px-4 sm:px-6 relative z-10">
-      <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
-        <div className="flex items-center gap-3">
-          <p className="text-zinc-400">
-            SmartCommute &mdash; Perencana Perjalanan Multimoda
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          {pageId === 'beranda' && (
-            <button
-              type="button"
-              onClick={() => onNavigate('simulasi')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-emerald-500/25 bg-emerald-500/[0.08] hover:bg-emerald-500/15 text-[11px] font-medium text-emerald-300 transition-colors cursor-pointer"
-            >
-              <span>Lanjut ke Simulasi</span>
-              <ArrowDown className="w-3 h-3" />
-            </button>
-          )}
-          {pageId === 'simulasi' && (
-            <button
-              type="button"
-              onClick={() => onNavigate('metodologi')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-emerald-500/25 bg-emerald-500/[0.08] hover:bg-emerald-500/15 text-[11px] font-medium text-emerald-300 transition-colors cursor-pointer"
-            >
-              <span>Lihat Cara Kerja &amp; Evaluasi</span>
-              <ArrowDown className="w-3 h-3" />
-            </button>
-          )}
-          {pageId === 'metodologi' && (
-            <button
-              type="button"
-              onClick={() => onNavigate('simulasi')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-white/10 bg-[#13161b] hover:bg-[#181c22] text-[11px] font-medium text-zinc-300 transition-colors cursor-pointer"
-            >
-              <ArrowUp className="w-3 h-3" />
-              <span>Kembali ke Simulasi</span>
-            </button>
-          )}
-          <LiteModeToggle />
-          <p className="hidden md:inline">&copy; 2026 SmartCommute</p>
-        </div>
-      </div>
-    </footer>
   )
 }
 
 function AppShell() {
   const [isLoading, setIsLoading] = useState(true)
-  const [activePage, setActivePage] = useState('beranda')
-  const [leavingPage, setLeavingPage] = useState(null)
-  const [direction, setDirection] = useState(1) // 1 = forward, -1 = backward
-  const [navProgress, setNavProgress] = useState(33.33)
+  const [activeSection, setActiveSection] = useState('beranda')
+  const [navProgress, setNavProgress] = useState(0)
   const [isNotesOpen, setIsNotesOpen] = useState(false)
   const { liteMode } = useLiteMode()
   const simulator = useCommuteSimulator()
   const { notes, notesCount, addNote, removeNote } = useTripNotes()
 
-  const activeScrollerRef = useRef(null)
-  const swapTimerRef = useRef(null)
-  const lastSwapAtRef = useRef(0)
-  const edgeStateRef = useRef({
-    atTop: true,
-    atBottom: true,
-    topReachedAt: 0,
-    bottomReachedAt: 0,
-  })
-  const touchMetaRef = useRef({
-    startY: null,
-    target: null,
-    wasAtTop: false,
-    wasAtBottom: false,
-  })
-
   useEffect(() => {
     const timer = setTimeout(() => {
       setIsLoading(false)
-    }, 280)
+    }, 260)
     return () => clearTimeout(timer)
   }, [])
 
-  useEffect(() => {
-    return () => {
-      if (swapTimerRef.current) clearTimeout(swapTimerRef.current)
-    }
-  }, [])
-
-  // Helper: compute navbar progress combining current page step + internal scroll fraction
-  const syncProgress = useCallback((pageId, scrollerEl) => {
-    const idx = Math.max(0, PAGE_IDS.indexOf(pageId))
-    const base = (idx / PAGE_IDS.length) * 100
-    const slice = 100 / PAGE_IDS.length
-    let internalFrac = 0
-    if (scrollerEl) {
-      const maxScroll = Math.max(0, scrollerEl.scrollHeight - scrollerEl.clientHeight)
-      internalFrac = maxScroll > 4 ? Math.min(1, Math.max(0, scrollerEl.scrollTop / maxScroll)) : 1
-    }
-    const pct = Math.min(100, Math.max(12, base + slice * Math.max(0.25, internalFrac)))
-    setNavProgress(pct)
-  }, [])
-
-  // Core Card-Swap Navigation Controller
-  const navigateToPage = useCallback(
-    (targetPage) => {
-      if (!PAGE_IDS.includes(targetPage) || targetPage === activePage) return
-
-      const prevIdx = PAGE_IDS.indexOf(activePage)
-      const nextIdx = PAGE_IDS.indexOf(targetPage)
-      const nextDir = nextIdx > prevIdx ? 1 : -1
-
-      lastSwapAtRef.current = Date.now()
-      const reduced = prefersReducedMotion() || liteMode
-
-      if (swapTimerRef.current) {
-        clearTimeout(swapTimerRef.current)
-        swapTimerRef.current = null
-      }
-
-      setDirection(nextDir)
-
-      if (reduced) {
-        setLeavingPage(null)
-        setActivePage(targetPage)
-        return
-      }
-
-      setLeavingPage(activePage)
-      setActivePage(targetPage)
-
-      swapTimerRef.current = setTimeout(() => {
-        setLeavingPage(null)
-        swapTimerRef.current = null
-        // Notify Leaflet / layout observers once transform settles to none
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new Event('resize'))
-        }
-      }, SWAP_DURATION_MS)
-    },
-    [activePage, liteMode]
-  )
-
-  const stepPage = useCallback(
-    (delta) => {
-      const idx = PAGE_IDS.indexOf(activePage)
-      const nextIdx = idx + delta
-      if (nextIdx < 0 || nextIdx >= PAGE_IDS.length) return
-      navigateToPage(PAGE_IDS[nextIdx])
-    },
-    [activePage, navigateToPage]
-  )
-
-  // Reset internal scroll to top: 0 whenever activePage changes & track edge states
-  useEffect(() => {
-    const scroller = activeScrollerRef.current
-    if (!scroller) return undefined
-
-    scroller.scrollTop = 0
-    const now = Date.now()
-    const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
-    edgeStateRef.current = {
-      atTop: true,
-      atBottom: maxScroll <= 40,
-      topReachedAt: now,
-      bottomReachedAt: maxScroll <= 40 ? 0 : now,
-    }
-    syncProgress(activePage, scroller)
-
-    let rafId = null
-    const handleInternalScroll = () => {
-      if (rafId !== null) return
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null
-        const el = activeScrollerRef.current
-        if (!el) return
-        const max = Math.max(0, el.scrollHeight - el.clientHeight)
-        const nowAtTop = el.scrollTop <= 2
-        const nowAtBottom = max <= 4 || el.scrollTop >= max - 3
-        const ts = Date.now()
-
-        if (nowAtTop && !edgeStateRef.current.atTop) {
-          edgeStateRef.current.topReachedAt = ts
-        }
-        if (nowAtBottom && !edgeStateRef.current.atBottom) {
-          edgeStateRef.current.bottomReachedAt = ts
-        }
-        edgeStateRef.current.atTop = nowAtTop
-        edgeStateRef.current.atBottom = nowAtBottom
-
-        syncProgress(activePage, el)
+  // Smooth-scroll anchor navigation
+  const scrollToSection = useCallback(
+    (targetId) => {
+      if (!SECTION_IDS.includes(targetId)) return
+      const el = document.getElementById(targetId)
+      if (!el) return
+      setActiveSection(targetId)
+      el.scrollIntoView({
+        behavior: prefersReducedMotion() || liteMode ? 'auto' : 'smooth',
+        block: 'start',
       })
-    }
+    },
+    [liteMode]
+  )
 
-    scroller.addEventListener('scroll', handleInternalScroll, { passive: true })
-    return () => {
-      scroller.removeEventListener('scroll', handleInternalScroll)
-      if (rafId !== null) window.cancelAnimationFrame(rafId)
-    }
-  }, [activePage, syncProgress])
-
-  // Trigger Leaflet resize when settling on simulasi even under reduced/lite mode
-  useEffect(() => {
-    if (activePage !== 'simulasi' || leavingPage !== null) return undefined
-    const rafId = window.requestAnimationFrame(() => {
-      window.dispatchEvent(new Event('resize'))
-    })
-    return () => window.cancelAnimationFrame(rafId)
-  }, [activePage, leavingPage])
-
-  // Wheel & Touch Boundary Swap + Keyboard Navigation (Protects Leaflet Map & Form Inputs)
+  // Passive scrollspy + top hairline progress bar
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
 
-    const canSwapNow = () => {
-      if (isNotesOpen) return false
-      if (leavingPage !== null) return false
-      return Date.now() - lastSwapAtRef.current >= SWAP_COOLDOWN_MS
+    let rafId = null
+    const updateScrollState = () => {
+      rafId = null
+      const scrollTop = window.scrollY || document.documentElement.scrollTop || 0
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight
+      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0
+      setNavProgress(pct)
+
+      // Bottom-of-page safeguard -> highlight last section (#hmm)
+      if (docHeight > 0 && scrollTop >= docHeight - 48) {
+        setActiveSection(SECTION_IDS[SECTION_IDS.length - 1])
+        return
+      }
+
+      const anchorOffset = Math.min(window.innerHeight * 0.36, 280)
+      let current = SECTION_IDS[0]
+      for (const id of SECTION_IDS) {
+        const el = document.getElementById(id)
+        if (!el) continue
+        const rect = el.getBoundingClientRect()
+        if (rect.top <= anchorOffset) {
+          current = id
+        }
+      }
+      setActiveSection(current)
     }
 
-    const handleWheel = (e) => {
-      if (isProtectedScrollTarget(e.target)) return
-      if (!canSwapNow()) return
-      if (Math.abs(e.deltaY) < 26) return
-
-      const scroller = activeScrollerRef.current
-      if (!scroller) return
-
-      const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
-      const fitsOneScreen = maxScroll <= 44
-      const atTop = scroller.scrollTop <= 2
-      const atBottom = fitsOneScreen || scroller.scrollTop >= maxScroll - 3
-      const now = Date.now()
-
-      if (e.deltaY > 0) {
-        // On beranda (fits 1 screen): immediate swap down
-        if (activePage === 'beranda' && fitsOneScreen) {
-          stepPage(1)
-          return
-        }
-        // On tall pages (simulasi/metodologi): swap only when already settled at bottom
-        if (atBottom && now - edgeStateRef.current.bottomReachedAt >= EDGE_SETTLE_MS) {
-          stepPage(1)
-        }
-      } else if (e.deltaY < 0) {
-        if (atTop && now - edgeStateRef.current.topReachedAt >= EDGE_SETTLE_MS) {
-          stepPage(-1)
-        }
+    const onScroll = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(updateScrollState)
       }
     }
 
-    const handleTouchStart = (e) => {
-      if (!e.touches || e.touches.length !== 1) return
-      const scroller = activeScrollerRef.current
-      if (!scroller) return
-      const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
-      touchMetaRef.current = {
-        startY: e.touches[0].clientY,
-        target: e.target,
-        wasAtTop: scroller.scrollTop <= 2,
-        wasAtBottom: maxScroll <= 44 || scroller.scrollTop >= maxScroll - 3,
-      }
-    }
-
-    const handleTouchEnd = (e) => {
-      const meta = touchMetaRef.current
-      touchMetaRef.current = {
-        startY: null,
-        target: null,
-        wasAtTop: false,
-        wasAtBottom: false,
-      }
-      if (meta.startY === null || !e.changedTouches || e.changedTouches.length === 0) return
-      if (isProtectedScrollTarget(meta.target)) return
-      if (!canSwapNow()) return
-
-      const deltaY = meta.startY - e.changedTouches[0].clientY
-      if (Math.abs(deltaY) < 52) return
-
-      const scroller = activeScrollerRef.current
-      if (!scroller) return
-      const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
-      const atTop = scroller.scrollTop <= 2
-      const atBottom = maxScroll <= 44 || scroller.scrollTop >= maxScroll - 3
-
-      if (deltaY > 0 && meta.wasAtBottom && atBottom) {
-        stepPage(1)
-      } else if (deltaY < 0 && meta.wasAtTop && atTop) {
-        stepPage(-1)
-      }
-    }
-
-    const handleKeyDown = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return
-      if (isEditableElement(document.activeElement)) return
-      if (!canSwapNow()) return
-
-      const scroller = activeScrollerRef.current
-      if (!scroller) return
-      const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
-      const fitsOneScreen = maxScroll <= 44
-      const atTop = scroller.scrollTop <= 2
-      const atBottom = fitsOneScreen || scroller.scrollTop >= maxScroll - 3
-
-      if (e.key === 'PageDown' || e.key === 'ArrowDown') {
-        if (atBottom) {
-          e.preventDefault()
-          stepPage(1)
-        }
-      } else if (e.key === 'PageUp' || e.key === 'ArrowUp') {
-        if (atTop) {
-          e.preventDefault()
-          stepPage(-1)
-        }
-      }
-    }
-
-    window.addEventListener('wheel', handleWheel, { passive: true })
-    window.addEventListener('touchstart', handleTouchStart, { passive: true })
-    window.addEventListener('touchend', handleTouchEnd, { passive: true })
-    window.addEventListener('keydown', handleKeyDown)
-
+    updateScrollState()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
     return () => {
-      window.removeEventListener('wheel', handleWheel)
-      window.removeEventListener('touchstart', handleTouchStart)
-      window.removeEventListener('touchend', handleTouchEnd)
-      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      if (rafId !== null) window.cancelAnimationFrame(rafId)
     }
-  }, [activePage, leavingPage, stepPage, isNotesOpen])
+  }, [])
+
+  const { pendingScrollToken, consumePendingScroll, revealPhase } = simulator
+
+  // Auto-scroll to #hasil when fresh analysis completes or radar expands
+  useEffect(() => {
+    if (revealPhase !== 'expanding') return undefined
+    if (prefersReducedMotion() || liteMode) return undefined
+    const rafId = window.requestAnimationFrame(() => {
+      scrollToSection('hasil')
+    })
+    return () => window.cancelAnimationFrame(rafId)
+  }, [revealPhase, liteMode, scrollToSection])
+
+  useEffect(() => {
+    if (!pendingScrollToken) return undefined
+    const rafId = window.requestAnimationFrame(() => {
+      consumePendingScroll?.()
+      scrollToSection('hasil')
+    })
+    return () => window.cancelAnimationFrame(rafId)
+  }, [pendingScrollToken, consumePendingScroll, scrollToSection])
 
   const handleShowNoteOnMap = useCallback(
     (note) => {
       setIsNotesOpen(false)
-      if (activePage !== 'simulasi') {
-        navigateToPage('simulasi')
-      } else if (activeScrollerRef.current) {
-        activeScrollerRef.current.scrollTo({
-          top: 0,
-          behavior: prefersReducedMotion() || liteMode ? 'auto' : 'smooth',
-        })
-      }
+      scrollToSection('simulasi')
       simulator.handleLoadTripNote(note)
     },
-    [activePage, liteMode, navigateToPage, simulator]
+    [scrollToSection, simulator]
   )
 
-  const renderPageBody = (pageId) => {
-    if (pageId === 'beranda') {
-      return (
-        <div className="theme-beranda relative flex-1 flex flex-col overflow-x-clip">
-          <div className="flex-1 flex flex-col justify-start">
-            <Home
-              onStart={() => navigateToPage('simulasi')}
-              onNavigateMethodology={() => navigateToPage('metodologi')}
-            />
-          </div>
-          <PageCardFooter pageId="beranda" onNavigate={navigateToPage} />
-        </div>
-      )
-    }
-
-    if (pageId === 'simulasi') {
-      return (
-        <div className="theme-simulasi relative flex-1 flex flex-col overflow-x-clip">
-          <CorridorDriftBackdrop />
-          <div className="relative z-10 flex-1 pt-6 pb-12 sm:pt-8 sm:pb-14">
-            <Simulator
-              {...simulator}
-              onSaveNote={addNote}
-              onOpenNotes={() => setIsNotesOpen(true)}
-            />
-          </div>
-          <PageCardFooter pageId="simulasi" onNavigate={navigateToPage} />
-        </div>
-      )
-    }
-
-    return (
-      <div className="theme-metodologi relative flex-1 flex flex-col overflow-x-clip">
-        <SignalLatticeBackdrop />
-        <div className="relative z-10 flex-1 pt-6 pb-12 sm:pt-8 sm:pb-14">
-          <Methodology />
-        </div>
-        <PageCardFooter pageId="metodologi" onNavigate={navigateToPage} />
-      </div>
-    )
-  }
-
-  const isSwapping = leavingPage !== null
-  const visiblePages = leavingPage && leavingPage !== activePage
-    ? [leavingPage, activePage]
-    : [activePage]
+  const showRevealAnimation =
+    simulator.revealPhase === 'loading' || simulator.revealPhase === 'expanding'
+  const hasAnalysisResults =
+    Boolean(simulator.summary) &&
+    Array.isArray(simulator.results) &&
+    simulator.results.length > 0
 
   return (
-    <div className="fixed inset-0 w-full h-full overflow-hidden bg-[#090b0e] text-zinc-100 font-sans antialiased selection:bg-emerald-500/25 selection:text-emerald-200">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#0e1013] text-zinc-100 font-sans antialiased selection:bg-emerald-500/25 selection:text-emerald-200">
       <GlassyLoader
         isVisible={isLoading}
         message="Menyiapkan perencana rute..."
@@ -467,53 +170,167 @@ function AppShell() {
 
       {/* Persistent Fixed Editorial Navbar */}
       <Navbar
-        activeSection={activePage}
-        onNavigate={navigateToPage}
+        activeSection={activeSection}
+        onNavigate={scrollToSection}
         progressPct={navProgress}
         notesCount={notesCount}
         isNotesOpen={isNotesOpen}
         onToggleNotes={() => setIsNotesOpen((prev) => !prev)}
       />
 
-      {/* Slide-Over Trip Notes Drawer */}
+      {/* Slide-Over Trip Notes Drawer (Preserved) */}
       <TripNotesDrawer
         isOpen={isNotesOpen}
         onClose={() => setIsNotesOpen(false)}
         notes={notes}
         onShowOnMap={handleShowNoteOnMap}
         onDeleteNote={removeNote}
-        onGoToSimulator={() => navigateToPage('simulasi')}
+        onGoToSimulator={() => scrollToSection('simulasi')}
       />
 
-      {/* Persistent Middle-Right Card-Swap Rail */}
-      <SideNavRail activeSection={activePage} onNavigate={navigateToPage} />
+      {/* Middle-Right Section Progress Rail (Hidden on Narrow Mobile) */}
+      <SideNavRail activeSection={activeSection} onNavigate={scrollToSection} />
 
-      {/* Full-Viewport Single-Active Card-Swap Stage */}
-      <main className="card-swap-stage fixed inset-0 w-full h-full overflow-hidden bg-[#090b0e]">
-        {visiblePages.map((pageId) => {
-          const isLeaving = pageId === leavingPage
-          const role = isLeaving ? 'leaving' : isSwapping ? 'entering' : 'settled'
+      {/* Long-Scroll Storytelling Main Document */}
+      <main className="pt-14 w-full">
+        {/* 01. #beranda — Hero Ringkas */}
+        <section
+          id="beranda"
+          className="story-section theme-beranda scroll-mt-14 min-h-[88vh] py-24 md:py-36 flex flex-col justify-center overflow-x-clip"
+        >
+          <Home
+            onStart={() => scrollToSection('simulasi')}
+            onNavigateEvaluasi={() => scrollToSection('evaluasi')}
+          />
+        </section>
 
-          return (
-            <section
-              key={pageId}
-              id={isLeaving ? undefined : pageId}
-              ref={isLeaving ? undefined : activeScrollerRef}
-              aria-hidden={isLeaving ? 'true' : undefined}
-              data-card-scroller={isLeaving ? undefined : 'true'}
-              data-deck-role={role}
-              data-deck-dir={direction}
-              className={`page-deck-card ${
-                isLeaving ? 'pointer-events-none z-20' : 'z-30'
-              }`}
-            >
-              <div className="min-h-full pt-14 flex flex-col">
-                {renderPageBody(pageId)}
+        {/* 02. #simulasi — Cockpit Peta & Input (UTUH, tanpa opacity-0 reset pada peta) */}
+        <section
+          id="simulasi"
+          className="story-section theme-simulasi scroll-mt-14 min-h-[85vh] py-24 md:py-32 flex flex-col justify-center overflow-x-clip"
+        >
+          <CorridorDriftBackdrop />
+          <div className="relative z-10 w-full">
+            <Simulator
+              {...simulator}
+              onNavigateEvaluasi={() => scrollToSection('evaluasi')}
+            />
+          </div>
+        </section>
+
+        {/* 03. #hasil — Hasil Analisis & Rekomendasi */}
+        <section
+          id="hasil"
+          className="story-section theme-hasil scroll-mt-14 min-h-[85vh] py-24 md:py-36 flex flex-col justify-center overflow-x-clip"
+        >
+          <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+            <ScrollReveal>
+              <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                <div className="space-y-1">
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-400">
+                    03 &bull; Hasil Analisis
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-zinc-50 tracking-tight">
+                    Rekomendasi Moda &amp; Estimasi Rute
+                  </h2>
+                </div>
+                <p className="text-xs text-zinc-400">
+                  KRL &bull; Motor &bull; Mobil
+                </p>
+              </header>
+            </ScrollReveal>
+
+            {showRevealAnimation ? (
+              <AnalysisRevealStage
+                phase={simulator.revealPhase}
+                summary={simulator.summary}
+              />
+            ) : hasAnalysisResults ? (
+              <div
+                className={`space-y-6 ${
+                  simulator.revealPhase === 'revealed' ? 'analysis-results-enter' : ''
+                }`}
+              >
+                <TelemetryBanner summary={simulator.summary} />
+                <ResultsGrid
+                  results={simulator.results}
+                  summary={simulator.summary}
+                  selectedRouteId={simulator.selectedRouteId}
+                  originText={simulator.originText}
+                  destText={simulator.destText}
+                  originCoords={simulator.originCoords}
+                  destCoords={simulator.destCoords}
+                  departureTime={simulator.departureTime}
+                  targetArrivalTime={simulator.targetArrivalTime}
+                  dayType={simulator.dayType}
+                  driverSkill={simulator.driverSkill}
+                  onSaveNote={addNote}
+                  onOpenNotes={() => setIsNotesOpen(true)}
+                />
               </div>
-            </section>
-          )
-        })}
+            ) : (
+              <ScrollReveal delay={60}>
+                <div className="rounded-xl bg-[#13161b] border border-dashed border-white/15 px-6 py-12 sm:py-16 text-center flex flex-col items-center justify-center gap-4">
+                  <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400">
+                    <Compass className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1.5 max-w-md">
+                    <h3 className="text-base sm:text-lg font-semibold text-zinc-100">
+                      Siap membandingkan KRL, Motor, dan Mobil
+                    </h3>
+                    <p className="text-xs sm:text-sm text-zinc-400">
+                      Jalankan analisis untuk melihat waktu tempuh, cuaca, risiko telat, dan menyimpan nota perjalanan.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={simulator.handleAnalyze}
+                      disabled={simulator.loading}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#0e1013] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <span>{simulator.loading ? 'Menghitung...' : 'Analisis Rute Sekarang'}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('simulasi')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0e1013] hover:bg-white/[0.05] border border-white/10 text-zinc-300 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                    >
+                      <span>Ubah Rute di Peta</span>
+                    </button>
+                  </div>
+                </div>
+              </ScrollReveal>
+            )}
+          </div>
+        </section>
+
+        {/* 04 #evaluasi, 05 #markov, 06 #hmm — Dedicated One-Topic Storytelling Sections */}
+        <Methodology />
       </main>
+
+      {/* Minimalist Persistent Footer */}
+      <footer className="w-full border-t border-white/[0.08] bg-[#0b0d10] py-8 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+          <p className="text-zinc-400">
+            SmartCommute &mdash; Perencana Perjalanan Multimoda
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => scrollToSection('simulasi')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-white/10 bg-[#13161b] hover:bg-[#181c22] text-[11px] font-medium text-zinc-300 transition-colors cursor-pointer"
+            >
+              <ArrowUp className="w-3 h-3" />
+              <span>Kembali ke Simulasi</span>
+            </button>
+            <LiteModeToggle />
+            <p className="hidden md:inline">&copy; 2026 SmartCommute</p>
+          </div>
+        </div>
+      </footer>
     </div>
   )
 }

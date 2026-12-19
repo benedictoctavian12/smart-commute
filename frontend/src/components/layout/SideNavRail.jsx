@@ -1,43 +1,49 @@
-const PAGES = [
+const SECTIONS = [
   { id: 'beranda', num: '01', label: 'Beranda' },
   { id: 'simulasi', num: '02', label: 'Simulasi' },
-  { id: 'metodologi', num: '03', label: 'Cara Kerja' },
+  { id: 'hasil', num: '03', label: 'Hasil' },
+  { id: 'evaluasi', num: '04', label: 'Evaluasi' },
+  { id: 'markov', num: '05', label: 'Markov' },
+  { id: 'hmm', num: '06', label: 'HMM' },
 ]
 
-export default function SideNavRail({ activeSection, onNavigate }) {
+export default function SideNavRail({ activeSection = 'beranda', onNavigate }) {
   const activeIdx = Math.max(
     0,
-    PAGES.findIndex((sec) => sec.id === activeSection)
+    SECTIONS.findIndex((sec) => sec.id === activeSection)
   )
 
   return (
     <aside
-      aria-label="Navigasi Kartu Halaman"
+      aria-label="Navigasi Section Vertikal"
       className="hidden md:flex fixed right-2.5 lg:right-4 xl:right-5 top-1/2 -translate-y-1/2 z-[1050] flex-col items-end"
     >
-      <div className="relative flex flex-col items-end gap-2.5 pr-3">
-        {/* Vertical deck track + GPU sliding active pill */}
+      <div className="relative flex flex-col items-end gap-2 pr-3">
+        {/* Vertical track + GPU sliding active pill */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute right-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-white/12 overflow-hidden"
         >
           <span
-            className="tab-indicator-ease block w-full h-1/3 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.7)]"
-            style={{ transform: `translate3d(0, ${activeIdx * 100}%, 0)` }}
+            className="tab-indicator-ease block w-full rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.7)]"
+            style={{
+              height: `${100 / SECTIONS.length}%`,
+              transform: `translate3d(0, ${activeIdx * 100}%, 0)`,
+            }}
           />
         </div>
 
-        {PAGES.map((page) => {
-          const isActive = activeSection === page.id
+        {SECTIONS.map((section) => {
+          const isActive = activeSection === section.id
           return (
             <button
-              key={page.id}
+              key={section.id}
               type="button"
-              onClick={() => onNavigate(page.id)}
-              aria-current={isActive ? 'page' : undefined}
-              aria-label={`Pindah ke halaman ${page.label}`}
+              onClick={() => onNavigate(section.id)}
+              aria-current={isActive ? 'location' : undefined}
+              aria-label={`Gulir ke bagian ${section.label}`}
               className="group flex items-center gap-2 py-1 cursor-pointer focus:outline-none"
-              title={`${page.num} — ${page.label}`}
+              title={`${section.num} — ${section.label}`}
             >
               <span
                 className={`hidden xl:inline text-[11px] font-medium transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -46,7 +52,7 @@ export default function SideNavRail({ activeSection, onNavigate }) {
                     : 'opacity-0 translate-x-2 pointer-events-none group-hover:opacity-100 group-hover:translate-x-0 text-zinc-400'
                 }`}
               >
-                {page.label}
+                {section.label}
               </span>
               <span
                 className={`hidden lg:inline font-mono text-[10px] tabular-nums transition-all duration-300 ${
@@ -55,7 +61,7 @@ export default function SideNavRail({ activeSection, onNavigate }) {
                     : 'text-zinc-600 group-hover:text-zinc-300'
                 }`}
               >
-                {page.num}
+                {section.num}
               </span>
               <span
                 className={`block rounded-full transition-all duration-300 ${

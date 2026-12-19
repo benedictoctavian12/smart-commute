@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { useReplayInView } from '../../three/useReplayInView'
 import { formatFixedMetric, formatSafeInt, toSafeNumber } from './formatters'
 
 export function RadialMetricGauge({
@@ -9,16 +10,17 @@ export function RadialMetricGauge({
   tone = 'emerald',
   size = 90,
 }) {
+  const { ref, inView } = useReplayInView({ threshold: 0.15 })
   const clamped = Math.max(0, Math.min(100, toSafeNumber(valuePct, 0)))
   const radius = 36
   const circumference = 2 * Math.PI * radius
-  const dashOffset = circumference * (1 - clamped / 100)
+  const dashOffset = inView ? circumference * (1 - clamped / 100) : circumference
   const strokeColor = tone === 'amber' ? '#f59e0b' : '#10b981'
   const glowColor = tone === 'amber' ? 'rgba(245,158,11,0.2)' : 'rgba(16,185,129,0.2)'
   const textTone = tone === 'amber' ? 'text-amber-300' : 'text-emerald-300'
 
   return (
-    <div className="flex flex-col items-center gap-1.5 shrink-0">
+    <div ref={ref} className="flex flex-col items-center gap-1.5 shrink-0">
       <div
         className="relative flex items-center justify-center"
         style={{ width: size, height: size }}
@@ -51,7 +53,7 @@ export function RadialMetricGauge({
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={dashOffset}
-            className="transition-[stroke-dashoffset] duration-700 ease-out"
+            className="chart-gauge-replay"
           />
           <circle
             cx="50"
@@ -63,7 +65,7 @@ export function RadialMetricGauge({
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={dashOffset}
-            className="transition-[stroke-dashoffset] duration-700 ease-out"
+            className="chart-gauge-replay"
           />
         </svg>
 
@@ -93,6 +95,7 @@ export function RadialMetricGauge({
  */
 export function WhiskerErrorChartSvg({ mae = 0, rmse = 0, unitLabel = '' }) {
   const [hovered, setHovered] = useState(null)
+  const { ref, inView } = useReplayInView({ threshold: 0.15 })
   const safeMae = Math.max(0, toSafeNumber(mae, 0))
   const safeRmse = Math.max(safeMae, toSafeNumber(rmse, 0))
   const scaleMax = Math.max(safeRmse, 0.0001) * 1.2
@@ -111,8 +114,10 @@ export function WhiskerErrorChartSvg({ mae = 0, rmse = 0, unitLabel = '' }) {
         ? `RMSE ${formatFixedMetric(safeRmse, 4)} ${unitLabel} (sebaran puncak)`
         : `Spread RMSE/MAE ${ratio}x`
 
+  const liveMaeWidth = inView ? Math.max(14, maeEnd - trackLeft) : 0
+
   return (
-    <div className="space-y-2">
+    <div ref={ref} className="space-y-2">
       <div className="flex items-center justify-between gap-2 text-[10.5px]">
         <span className="uppercase tracking-wider text-zinc-500 font-medium">
           Error Whisker (MAE / RMSE)
@@ -126,7 +131,6 @@ export function WhiskerErrorChartSvg({ mae = 0, rmse = 0, unitLabel = '' }) {
         role="img"
         aria-label={`Whisker error MAE ${formatFixedMetric(safeMae, 4)} dan RMSE ${formatFixedMetric(safeRmse, 4)} ${unitLabel}`}
       >
-        {/* Dashed vertical scale lines */}
         {[20, 80, 140, 200, 260].map((x) => (
           <line
             key={x}
@@ -139,19 +143,19 @@ export function WhiskerErrorChartSvg({ mae = 0, rmse = 0, unitLabel = '' }) {
           />
         ))}
 
-        {/* Baseline axis */}
         <line x1={trackLeft} y1="38" x2={trackRight} y2="38" stroke="rgba(255,255,255,0.12)" />
 
-        {/* RMSE Outer Whisker Line (Amber Candlestick Wick) */}
+        {/* RMSE Outer Whisker */}
         <g
           onMouseEnter={() => setHovered('rmse')}
           onMouseLeave={() => setHovered(null)}
-          className="cursor-pointer"
+          className="cursor-pointer transition-opacity duration-500 ease-out"
+          style={{ opacity: inView ? 1 : 0.15 }}
         >
           <line
             x1={trackLeft}
             y1="38"
-            x2={rmseEnd}
+            x2={inView ? rmseEnd : trackLeft + 6}
             y2="38"
             stroke="#f59e0b"
             strokeWidth={hovered === 'rmse' ? '3' : '2.2'}
@@ -161,7 +165,7 @@ export function WhiskerErrorChartSvg({ mae = 0, rmse = 0, unitLabel = '' }) {
           <circle cx={rmseEnd} cy="38" r={hovered === 'rmse' ? '4.5' : '3.2'} fill="#f59e0b" />
         </g>
 
-        {/* MAE Inner Candlestick Body (Emerald) */}
+        {/* MAE Inner Candlestick Body */}
         <g
           onMouseEnter={() => setHovered('mae')}
           onMouseLeave={() => setHovered(null)}
@@ -170,25 +174,27 @@ export function WhiskerErrorChartSvg({ mae = 0, rmse = 0, unitLabel = '' }) {
           <rect
             x={trackLeft}
             y="26"
-            width={Math.max(14, maeEnd - trackLeft)}
+            width={liveMaeWidth}
             height="24"
             rx="5"
             fill="rgba(16,185,129,0.22)"
             stroke="#10b981"
             strokeWidth={hovered === 'mae' ? '2' : '1.4'}
+            className="chart-bar-replay"
           />
-          <line
-            x1={trackLeft + (maeEnd - trackLeft) * 0.5}
-            y1="27"
-            x2={trackLeft + (maeEnd - trackLeft) * 0.5}
-            y2="49"
-            stroke="#6ee7b7"
-            strokeWidth="1.2"
-            strokeDasharray="2 2"
-          />
+          {inView && (
+            <line
+              x1={trackLeft + (maeEnd - trackLeft) * 0.5}
+              y1="27"
+              x2={trackLeft + (maeEnd - trackLeft) * 0.5}
+              y2="49"
+              stroke="#6ee7b7"
+              strokeWidth="1.2"
+              strokeDasharray="2 2"
+            />
+          )}
         </g>
 
-        {/* Monospace Bottom Legend */}
         <text
           x={trackLeft}
           y="78"
@@ -226,7 +232,7 @@ function buildSmoothPath(coords) {
 }
 
 /**
- * Investment-Style Smooth Area Line Chart with Interactive Hover Crosshair & Tooltip
+ * Investment-Style Smooth Area Line Chart with Interactive Hover Crosshair & Replay Animation
  */
 export function SmoothAreaLineChartSvg({
   points = [],
@@ -238,7 +244,9 @@ export function SmoothAreaLineChartSvg({
   yTicks = [0, 50, 100],
 }) {
   const gradId = useId()
+  const clipId = useId()
   const [hoverIdx, setHoverIdx] = useState(null)
+  const { ref, inView } = useReplayInView({ threshold: 0.15 })
 
   if (!points || points.length < 2) return null
 
@@ -268,7 +276,7 @@ export function SmoothAreaLineChartSvg({
   const activePt = hoverIdx != null ? coords[hoverIdx] : coords[coords.length - 1]
 
   return (
-    <div className="space-y-2">
+    <div ref={ref} className="space-y-2">
       <div className="flex items-center justify-between gap-2 text-[11px]">
         <span className="uppercase tracking-wider text-zinc-400 font-medium truncate">
           {title}
@@ -296,9 +304,17 @@ export function SmoothAreaLineChartSvg({
             <stop offset="0%" stopColor={strokeColor} stopOpacity="0.28" />
             <stop offset="100%" stopColor={strokeColor} stopOpacity="0.01" />
           </linearGradient>
+          <clipPath id={clipId}>
+            <rect
+              x={padL - 2}
+              y={0}
+              width={inView ? plotW + 10 : 0}
+              height={height}
+              className="chart-bar-replay"
+            />
+          </clipPath>
         </defs>
 
-        {/* Horizontal dashed stock-style gridlines */}
         {yTicks.map((tick) => {
           const y = padT + (1 - tick / Math.max(1, maxY)) * plotH
           return (
@@ -326,7 +342,6 @@ export function SmoothAreaLineChartSvg({
           )
         })}
 
-        {/* Optional diagonal random-guess baseline for ROC curve */}
         {showDiagonalBaseline && (
           <line
             x1={padL}
@@ -339,18 +354,19 @@ export function SmoothAreaLineChartSvg({
           />
         )}
 
-        {/* Gradient Area + Smooth Curve */}
-        <path d={areaD} fill={`url(#${gradId})`} />
-        <path
-          d={lineD}
-          fill="none"
-          stroke={strokeColor}
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        {/* Replay-Revealed Gradient Area + Smooth Curve */}
+        <g clipPath={`url(#${clipId})`}>
+          <path d={areaD} fill={`url(#${gradId})`} />
+          <path
+            d={lineD}
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
 
-        {/* Interactive Hover Crosshair & Tooltip */}
         {hoverIdx != null && coords[hoverIdx] && (
           <g pointerEvents="none">
             <line
@@ -379,7 +395,6 @@ export function SmoothAreaLineChartSvg({
           </g>
         )}
 
-        {/* X-Axis Labels + Invisible Hover Hit Zones */}
         {coords.map((pt, idx) => {
           const showLabel =
             idx === 0 ||
@@ -418,7 +433,7 @@ export function SmoothAreaLineChartSvg({
 }
 
 /**
- * Lightweight 5-Axis Radar / Spider Chart for Dominant Feature Balance
+ * Lightweight 5-Axis Radar / Spider Chart with Replayable Scale Animation
  */
 export function FactorRadarChartSvg({
   axes = [],
@@ -426,6 +441,7 @@ export function FactorRadarChartSvg({
   title = 'Radar Keseimbangan Faktor',
 }) {
   const [hoveredIdx, setHoveredIdx] = useState(null)
+  const { ref, inView } = useReplayInView({ threshold: 0.15 })
   if (!axes || axes.length < 3) return null
 
   const items = axes.slice(0, 5)
@@ -457,7 +473,7 @@ export function FactorRadarChartSvg({
   const activeAxis = hoveredIdx != null ? dataPoints[hoveredIdx] : dataPoints[0]
 
   return (
-    <div className="space-y-2">
+    <div ref={ref} className="space-y-2">
       <div className="flex items-center justify-between gap-2 text-[11px]">
         <span className="uppercase tracking-wider text-zinc-400 font-medium truncate">
           {title}
@@ -479,7 +495,6 @@ export function FactorRadarChartSvg({
         aria-label={title}
         onMouseLeave={() => setHoveredIdx(null)}
       >
-        {/* Concentric dashed web polygons */}
         {[0.33, 0.66, 1].map((scale) => {
           const ringPts = items
             .map((_, idx) => {
@@ -498,7 +513,6 @@ export function FactorRadarChartSvg({
           )
         })}
 
-        {/* Radial spokes */}
         {items.map((item, idx) => {
           const edge = getPoint(idx, maxR)
           return (
@@ -513,16 +527,20 @@ export function FactorRadarChartSvg({
           )
         })}
 
-        {/* Data Polygon */}
+        {/* Replay-Animated Data Polygon */}
         <polygon
           points={polygonStr}
           fill={fillColor}
           stroke={strokeColor}
           strokeWidth="1.8"
           strokeLinejoin="round"
+          className="chart-polygon-replay"
+          style={{
+            transform: inView ? 'scale(1)' : 'scale(0.35)',
+            opacity: inView ? 1 : 0.15,
+          }}
         />
 
-        {/* Vertex dots + Axis labels */}
         {dataPoints.map((pt, idx) => {
           const isHot = hoveredIdx === idx
           const anchor =
@@ -540,6 +558,8 @@ export function FactorRadarChartSvg({
                 fill={strokeColor}
                 stroke="#0e1013"
                 strokeWidth="1.2"
+                className="transition-opacity duration-500"
+                style={{ opacity: inView ? 1 : 0 }}
               />
               <text
                 x={pt.labelPos.x}
@@ -560,6 +580,7 @@ export function FactorRadarChartSvg({
 }
 
 export function DualRateBarsSvg({ precisionPct = 0, recallPct = 0 }) {
+  const { ref, inView } = useReplayInView({ threshold: 0.15 })
   const prec = Math.max(0, Math.min(100, toSafeNumber(precisionPct, 0)))
   const rec = Math.max(0, Math.min(100, toSafeNumber(recallPct, 0)))
   const f1 = prec + rec > 0 ? (2 * prec * rec) / (prec + rec) : 0
@@ -570,7 +591,7 @@ export function DualRateBarsSvg({ precisionPct = 0, recallPct = 0 }) {
   ]
 
   return (
-    <div className="space-y-2">
+    <div ref={ref} className="space-y-2">
       <div className="flex items-center justify-between text-[10px]">
         <span className="uppercase tracking-wider text-zinc-500 font-medium">
           Precision / Recall
@@ -599,7 +620,7 @@ export function DualRateBarsSvg({ precisionPct = 0, recallPct = 0 }) {
         {rows.map((row, idx) => {
           const y = idx === 0 ? 9 : 36
           const barMaxW = 144
-          const barW = Math.max(6, (row.pct / 100) * barMaxW)
+          const barW = inView ? Math.max(6, (row.pct / 100) * barMaxW) : 0
           return (
             <g key={row.key}>
               <text
@@ -627,6 +648,8 @@ export function DualRateBarsSvg({ precisionPct = 0, recallPct = 0 }) {
                 rx="4"
                 fill={row.color}
                 fillOpacity="0.85"
+                className="chart-bar-replay"
+                style={{ transitionDelay: `${idx * 80}ms` }}
               />
               <text
                 x="256"
@@ -647,15 +670,18 @@ export function DualRateBarsSvg({ precisionPct = 0, recallPct = 0 }) {
 }
 
 export function DatasetSplitSvg({ totalRecords = 0, trainSamples = 0, testSamples = 0, subtitle }) {
+  const { ref, inView } = useReplayInView({ threshold: 0.15 })
   const total = formatSafeInt(totalRecords, 0)
   const train = formatSafeInt(trainSamples, 0)
   const test = formatSafeInt(testSamples, 0)
   const sum = train + test
   const trainPct = sum > 0 ? Math.round((train / sum) * 100) : 80
   const testPct = 100 - trainPct
+  const trainW = Math.max(12, (trainPct / 100) * 216)
+  const testW = Math.max(8, (testPct / 100) * 216)
 
   return (
-    <div className="space-y-2">
+    <div ref={ref} className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-[10px] uppercase tracking-wider text-zinc-500 font-medium">
           Dataset Split
@@ -670,20 +696,23 @@ export function DatasetSplitSvg({ totalRecords = 0, trainSamples = 0, testSample
         <rect
           x="0"
           y="3"
-          width={Math.max(12, (trainPct / 100) * 216)}
+          width={inView ? trainW : 0}
           height="8"
           rx="4"
           fill="#10b981"
           fillOpacity="0.82"
+          className="chart-bar-replay"
         />
         <rect
-          x={Math.max(12, (trainPct / 100) * 216) + 3}
+          x={trainW + 3}
           y="3"
-          width={Math.max(8, (testPct / 100) * 216)}
+          width={inView ? testW : 0}
           height="8"
           rx="4"
           fill="#71717a"
           fillOpacity="0.8"
+          className="chart-bar-replay"
+          style={{ transitionDelay: '100ms' }}
         />
       </svg>
 

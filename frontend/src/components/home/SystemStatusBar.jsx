@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react'
-import { fetchHealthStatus, fetchMlStatus } from '../../api/commuteApi'
+import { fetchHealthStatus } from '../../api/commuteApi'
 
 export default function SystemStatusBar() {
   const [timeStr, setTimeStr] = useState('')
-  const [mlStatus, setMlStatus] = useState(null)
   const [health, setHealth] = useState(null)
 
   useEffect(() => {
@@ -22,22 +21,20 @@ export default function SystemStatusBar() {
 
   useEffect(() => {
     let isMounted = true
-    Promise.allSettled([fetchHealthStatus(), fetchMlStatus()]).then(([healthRes, mlRes]) => {
-      if (!isMounted) return
-      if (healthRes.status === 'fulfilled') setHealth(healthRes.value)
-      if (mlRes.status === 'fulfilled') setMlStatus(mlRes.value)
-    })
+    fetchHealthStatus()
+      .then((res) => {
+        if (isMounted) setHealth(res)
+      })
+      .catch(() => {})
     return () => {
       isMounted = false
     }
   }, [])
 
   const isDegraded = Boolean(health && health.status !== 'healthy')
-  const accValue = mlStatus?.accuracy_pct ?? mlStatus?.accuracy_percentage
-  const hasValidAcc = accValue != null && Number.isFinite(Number(accValue))
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5 px-3.5 sm:px-4 rounded-xl bg-[#13161b] border border-white/10 text-xs text-zinc-400">
+    <div className="inline-flex w-fit max-w-full flex-wrap items-center gap-x-3 gap-y-1 py-1.5 px-3 rounded-full bg-[#13161b]/90 border border-white/10 text-xs text-zinc-400">
       <div className="flex items-center gap-2 min-w-0">
         <span className="relative flex h-2 w-2 shrink-0">
           <span
@@ -52,21 +49,15 @@ export default function SystemStatusBar() {
           />
         </span>
         <span className="text-zinc-200 font-medium truncate">
-          {isDegraded ? 'Koneksi melambat' : 'Telemetri rute & cuaca aktif'}
+          {isDegraded ? 'Koneksi melambat' : 'Rute & cuaca aktif'}
         </span>
       </div>
 
-      <div className="flex items-center gap-3.5 text-zinc-400 font-mono text-[11px] tabular-nums shrink-0">
-        {hasValidAcc && (
-          <span className="hidden sm:inline text-zinc-400">
-            ML{' '}
-            <strong className="text-emerald-400 font-semibold">
-              {Number(accValue).toFixed(1)}%
-            </strong>
-          </span>
-        )}
-        <span className="text-zinc-200 font-medium">{timeStr || '--:--'} WIB</span>
-      </div>
+      <span className="text-zinc-600">&bull;</span>
+
+      <span className="text-zinc-300 font-mono text-[11px] font-medium tabular-nums shrink-0">
+        {timeStr || '--:--'} WIB
+      </span>
     </div>
   )
 }

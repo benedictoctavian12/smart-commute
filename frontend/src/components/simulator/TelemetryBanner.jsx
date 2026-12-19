@@ -8,10 +8,10 @@ export default function TelemetryBanner({ summary }) {
   const distanceKm = Number.isFinite(Number(summary.distance_km))
     ? Number(summary.distance_km)
     : 0
-  const weatherCondition = weather.condition || 'Berawan Sebagian'
+  const weatherCondition = weather.condition || 'Berawan'
   const weatherTemp = Number.isFinite(Number(weather.temp))
-    ? Number(weather.temp)
-    : null
+    ? Math.round(Number(weather.temp))
+    : 28
   const rainMm = Number.isFinite(Number(weather.rain_mm ?? weather.precipitation))
     ? Math.max(0, Number(weather.rain_mm ?? weather.precipitation))
     : 0
@@ -28,9 +28,9 @@ export default function TelemetryBanner({ summary }) {
   return (
     <ScrollReveal>
       <div className="rounded-xl bg-[#13161b] border border-white/10 overflow-hidden divide-y divide-white/10">
-        {/* Unified Horizontal Metrics Strip */}
+        {/* Ringkasan Kondisi Rute */}
         <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
-          {/* 1. Jarak Rute */}
+          {/* 1. Jarak */}
           <div className="p-4 sm:px-5 space-y-1">
             <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
               <span>Jarak</span>
@@ -40,10 +40,10 @@ export default function TelemetryBanner({ summary }) {
               {distanceKm}{' '}
               <span className="text-xs font-normal text-zinc-400">km</span>
             </p>
-            <p className="text-[11px] text-zinc-500">Koridor aktif</p>
+            <p className="text-[11px] text-zinc-500">Koridor rute</p>
           </div>
 
-          {/* 2. Keberangkatan */}
+          {/* 2. Jam Berangkat */}
           <div className="p-4 sm:px-5 space-y-1">
             <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
               <span>Berangkat</span>
@@ -57,7 +57,7 @@ export default function TelemetryBanner({ summary }) {
             </p>
           </div>
 
-          {/* 3. Cuaca Dinamis Per Jam (WMO + rain_mm) */}
+          {/* 3. Cuaca Singkat */}
           <div className="p-4 sm:px-5 space-y-1">
             <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-zinc-400">
               <span className="truncate">
@@ -70,23 +70,24 @@ export default function TelemetryBanner({ summary }) {
               )}
             </div>
             <p
-              className={`text-sm sm:text-[15px] font-semibold leading-snug pt-0.5 ${
+              className={`text-sm sm:text-[15px] font-semibold leading-snug pt-0.5 truncate ${
                 isFallback
                   ? 'text-amber-300'
                   : isRaining
                     ? 'text-amber-200'
                     : 'text-zinc-100'
               }`}
+              title={weatherCondition}
             >
               {weatherCondition}
             </p>
             <p className="font-mono text-[11px] text-zinc-400 tabular-nums">
-              {weatherTemp ?? 28}°C
-              {rainMm > 0 ? ` • ${rainMm.toFixed(1)} mm` : isFallback ? ' • Offline' : ' • 0.0 mm'}
+              {weatherTemp}°C
+              {rainMm > 0 ? ` • ${rainMm.toFixed(1)} mm` : isFallback ? ' • Estimasi' : ' • Kering'}
             </p>
           </div>
 
-          {/* 4. Kondisi Lalu Lintas */}
+          {/* 4. Arus Jalan */}
           <div className="p-4 sm:px-5 space-y-1">
             <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
               <span>Lalu Lintas</span>
@@ -97,31 +98,19 @@ export default function TelemetryBanner({ summary }) {
               />
             </div>
             <p
-              className={`text-sm sm:text-[15px] font-semibold leading-snug pt-0.5 ${
+              className={`text-sm sm:text-[15px] font-semibold leading-snug pt-0.5 truncate ${
                 isMacet ? 'text-amber-300' : 'text-emerald-300'
               }`}
             >
-              {summary.traffic_factor_desc || 'Normal'}
+              {summary.traffic_status || 'Lancar'}
             </p>
-            <div className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
-              <span className="relative flex h-1.5 w-1.5 shrink-0">
-                <span
-                  className={`animate-live-breath absolute inline-flex h-full w-full rounded-full ${
-                    isMacet ? 'bg-amber-400' : 'bg-emerald-400'
-                  }`}
-                />
-                <span
-                  className={`relative inline-flex rounded-full h-1.5 w-1.5 ${
-                    isMacet ? 'bg-amber-400' : 'bg-emerald-400'
-                  }`}
-                />
-              </span>
-              <span>{summary.traffic_status || 'Lancar'}</span>
-            </div>
+            <p className="text-[11px] text-zinc-500 truncate">
+              {summary.traffic_factor_desc || 'Arus normal'}
+            </p>
           </div>
         </div>
 
-        {/* Compact Departure Advice Strip */}
+        {/* Saran Jam Berangkat Ringkas */}
         {summary.optimal_window && (
           <div className="px-4 py-3 sm:px-5 bg-[#101318] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -129,13 +118,13 @@ export default function TelemetryBanner({ summary }) {
                 <Lightbulb className="w-3.5 h-3.5" />
               </div>
               <p className="text-xs text-zinc-300 leading-snug">
-                {summary.optimal_window.advice || '-'}
+                {summary.optimal_window.advice || 'Jam berangkat sudah cukup ideal.'}
               </p>
             </div>
 
             {savedMinutes > 0 && (
-              <span className="self-start sm:self-center px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-[11px] font-medium tabular-nums whitespace-nowrap">
-                Hemat ~{savedMinutes} mnt
+              <span className="self-start sm:self-center px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-[11px] font-semibold tabular-nums whitespace-nowrap">
+                Hemat {savedMinutes} mnt
               </span>
             )}
           </div>

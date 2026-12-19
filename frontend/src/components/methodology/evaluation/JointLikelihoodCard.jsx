@@ -1,26 +1,26 @@
 export default function JointLikelihoodCard() {
   return (
-    <div className="rounded-xl bg-[#13161b] border border-white/10 overflow-hidden divide-y divide-white/10">
+    <div className="flex-1 rounded-xl bg-[#13161b] border border-white/10 overflow-hidden flex flex-col divide-y divide-white/10">
       <div className="px-4 py-3 bg-[#101318] flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono font-medium uppercase tracking-wider text-emerald-400">
-            Kalkulasi
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-[11px] font-mono font-medium uppercase tracking-wider text-emerald-400 shrink-0">
+            Joint Likelihood
           </span>
           <span className="text-zinc-600">&bull;</span>
-          <h4 className="text-sm font-semibold text-zinc-100">
-            Alur Probabilitas Bersama (Joint Likelihood)
-          </h4>
+          <h3 className="text-sm font-semibold text-zinc-100 truncate">
+            Probabilitas Bersama P(Y; X)
+          </h3>
         </div>
-        <span className="font-mono text-[10.5px] text-zinc-400">
-          Rantai State Xₜ &rarr; Observasi Yₜ
+        <span className="font-mono text-[10.5px] text-zinc-400 shrink-0">
+          Xₜ &rarr; Yₜ
         </span>
       </div>
 
       {/* Crisp SVG Chain Probability Diagram */}
-      <div className="p-4 bg-[#0e1013]/60 space-y-3">
+      <div className="p-4 sm:p-5 bg-[#0e1013]/60 flex-1 flex flex-col justify-between gap-4 min-w-0">
         <svg
           viewBox="0 0 640 142"
-          className="w-full h-auto max-h-[150px] block"
+          className="w-full h-auto block"
           role="img"
           aria-label="Diagram alur probabilitas Joint Likelihood P(Y; X)"
         >
@@ -65,7 +65,7 @@ export default function JointLikelihoodCard() {
             textAnchor="middle"
             fill="#6ee7b7"
             fontSize="11"
-            fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+            fontFamily="JetBrains Mono, ui-monospace, monospace"
           >
             π(X₁)
           </text>
@@ -76,6 +76,8 @@ export default function JointLikelihoodCard() {
             y2="36"
             stroke="#10b981"
             strokeWidth="1.5"
+            strokeDasharray="5 3"
+            className="pipeline-flow-line"
             markerEnd="url(#jl-arrow-em)"
           />
 
@@ -87,6 +89,8 @@ export default function JointLikelihoodCard() {
             y2="36"
             stroke="#10b981"
             strokeWidth="1.5"
+            strokeDasharray="5 3"
+            className="pipeline-flow-line"
             markerEnd="url(#jl-arrow-em)"
           />
           <text
@@ -95,7 +99,7 @@ export default function JointLikelihoodCard() {
             textAnchor="middle"
             fill="#a1a1aa"
             fontSize="10"
-            fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+            fontFamily="JetBrains Mono, ui-monospace, monospace"
           >
             P(X₂|X₁)
           </text>
@@ -107,6 +111,8 @@ export default function JointLikelihoodCard() {
             y2="36"
             stroke="#10b981"
             strokeWidth="1.5"
+            strokeDasharray="5 3"
+            className="pipeline-flow-line"
             markerEnd="url(#jl-arrow-em)"
           />
           <text
@@ -115,7 +121,7 @@ export default function JointLikelihoodCard() {
             textAnchor="middle"
             fill="#a1a1aa"
             fontSize="10"
-            fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+            fontFamily="JetBrains Mono, ui-monospace, monospace"
           >
             P(X₃|X₂)
           </text>
@@ -127,7 +133,6 @@ export default function JointLikelihoodCard() {
             { cx: 544, xLabel: 'X₃', xSub: 'Puncak', yLabel: 'Y₃', ySub: 'Risiko', prob: 'P(Y₃|X₃)' },
           ].map((step) => (
             <g key={step.xLabel}>
-              {/* Hidden node */}
               <rect
                 x={step.cx - 42}
                 y="14"
@@ -145,7 +150,7 @@ export default function JointLikelihoodCard() {
                 fill="#f4f4f5"
                 fontSize="12"
                 fontWeight="600"
-                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                fontFamily="JetBrains Mono, ui-monospace, monospace"
               >
                 {step.xLabel}
               </text>
@@ -159,7 +164,6 @@ export default function JointLikelihoodCard() {
                 {step.xSub}
               </text>
 
-              {/* Emission arrow */}
               <line
                 x1={step.cx}
                 y1="58"
@@ -167,7 +171,8 @@ export default function JointLikelihoodCard() {
                 y2="88"
                 stroke="#f59e0b"
                 strokeWidth="1.5"
-                strokeDasharray="3 2"
+                strokeDasharray="4 3"
+                className="pipeline-flow-line"
                 markerEnd="url(#jl-arrow-am)"
               />
               <text
@@ -175,12 +180,11 @@ export default function JointLikelihoodCard() {
                 y="77"
                 fill="#fcd34d"
                 fontSize="9.5"
-                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                fontFamily="JetBrains Mono, ui-monospace, monospace"
               >
                 {step.prob}
               </text>
 
-              {/* Observed node */}
               <rect
                 x={step.cx - 42}
                 y="92"
@@ -197,7 +201,7 @@ export default function JointLikelihoodCard() {
                 fill="#e4e4e7"
                 fontSize="12"
                 fontWeight="600"
-                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                fontFamily="JetBrains Mono, ui-monospace, monospace"
               >
                 {step.yLabel}
               </text>
@@ -214,8 +218,13 @@ export default function JointLikelihoodCard() {
           ))}
         </svg>
 
-        <div className="bg-[#13161b] px-3.5 py-2.5 rounded-lg border border-white/10 font-mono text-[11px] sm:text-xs text-emerald-300 overflow-x-auto whitespace-nowrap">
-          P(Y; X) = &pi;(X₁) &times; P(Y₁|X₁) &times; P(X₂|X₁) &times; P(Y₂|X₂) &times; P(X₃|X₂) &times; P(Y₃|X₃)
+        <div className="space-y-2.5 min-w-0">
+          <div className="bg-[#13161b] px-3.5 py-2.5 rounded-lg border border-white/10 font-mono text-[11px] sm:text-xs text-emerald-300 overflow-x-auto whitespace-nowrap">
+            P(Y; X) = &pi;(X₁) &times; P(Y₁|X₁) &times; P(X₂|X₁) &times; P(Y₂|X₂) &times; P(X₃|X₂) &times; P(Y₃|X₃)
+          </div>
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            Perkalian peluang prior, transisi, dan emisi menentukan skenario ketidakpastian paling mungkin sepanjang rute.
+          </p>
         </div>
       </div>
     </div>

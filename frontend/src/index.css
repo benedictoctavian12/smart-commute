@@ -94,11 +94,39 @@ code {
     radial-gradient(ellipse 55% 40% at 88% 72%, rgba(148, 163, 184, 0.035), transparent 68%);
 }
 
-.theme-metodologi {
+.theme-hasil {
+  background-color: #0e1013;
+  background-image: radial-gradient(
+    ellipse 55% 38% at 82% 24%,
+    rgba(16, 185, 129, 0.04),
+    transparent 68%
+  );
+}
+
+.theme-metodologi,
+.theme-evaluasi {
   background-color: #0d1014;
   background-image:
     radial-gradient(ellipse 58% 42% at 85% 20%, rgba(16, 185, 129, 0.05), transparent 66%),
     radial-gradient(ellipse 50% 40% at 12% 85%, rgba(148, 163, 184, 0.035), transparent 65%);
+}
+
+.theme-markov {
+  background-color: #0f1216;
+  background-image: radial-gradient(
+    ellipse 52% 40% at 18% 30%,
+    rgba(16, 185, 129, 0.045),
+    transparent 66%
+  );
+}
+
+.theme-hmm {
+  background-color: #0d1014;
+  background-image: radial-gradient(
+    ellipse 54% 40% at 80% 32%,
+    rgba(245, 158, 11, 0.04),
+    transparent 66%
+  );
 }
 
 /* Ambient Drifting Glow Orbs (Pure CSS GPU Transform) */
@@ -224,104 +252,29 @@ code {
   }
 }
 
-/* Single-Active Full-Screen Deck Card-Swap Architecture (60 FPS GPU Transform + Opacity) */
-.page-deck-card {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow-y: auto;
-  overflow-x: clip;
-  overscroll-behavior-y: contain;
-  -webkit-overflow-scrolling: touch;
-  background-color: #0e1013;
-  transform-origin: center center;
+/* Long-scroll section divider hairline */
+.story-section {
+  position: relative;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.page-deck-card[data-deck-role="entering"],
-.page-deck-card[data-deck-role="leaving"] {
-  will-change: transform, opacity, border-radius;
+/* Replayable SVG Bar & Chart Transitions */
+.chart-bar-replay {
+  transition:
+    width 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 420ms ease-out;
 }
 
-.page-deck-card[data-deck-role="leaving"] {
-  overflow: hidden;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+.chart-gauge-replay {
+  transition: stroke-dashoffset 720ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.page-deck-card[data-deck-role="entering"] {
-  box-shadow:
-    0 -24px 68px rgba(0, 0, 0, 0.62),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-/* Forward Card-Swap (direction = 1: beranda -> simulasi -> metodologi) */
-@keyframes deckLeaveForward {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-    border-radius: 0px;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, -6vh, 0) scale(0.94);
-    border-radius: 28px;
-  }
-}
-
-@keyframes deckEnterForward {
-  0% {
-    opacity: 0.6;
-    transform: translate3d(0, 14vh, 0) scale(0.98);
-    border-radius: 28px;
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-    border-radius: 0px;
-  }
-}
-
-/* Backward Card-Swap (direction = -1: metodologi -> simulasi -> beranda) */
-@keyframes deckLeaveBackward {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-    border-radius: 0px;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, 8vh, 0) scale(0.94);
-    border-radius: 28px;
-  }
-}
-
-@keyframes deckEnterBackward {
-  0% {
-    opacity: 0.6;
-    transform: translate3d(0, -10vh, 0) scale(0.98);
-    border-radius: 28px;
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-    border-radius: 0px;
-  }
-}
-
-.page-deck-card[data-deck-role="leaving"][data-deck-dir="1"] {
-  animation: deckLeaveForward 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.page-deck-card[data-deck-role="entering"][data-deck-dir="1"] {
-  animation: deckEnterForward 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.page-deck-card[data-deck-role="leaving"][data-deck-dir="-1"] {
-  animation: deckLeaveBackward 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.page-deck-card[data-deck-role="entering"][data-deck-dir="-1"] {
-  animation: deckEnterBackward 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.chart-polygon-replay {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform 650ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 500ms ease-out;
 }
 
 /* Periodic Iconic Hero Flybys (#beranda — staggered 10s–15s calm rest intervals) */
@@ -816,8 +769,6 @@ code {
 [data-lite-mode="true"] .hero-drone-pass,
 [data-lite-mode="true"] .pipeline-flow-line,
 [data-lite-mode="true"] .pipeline-flow-line-reverse,
-[data-lite-mode="true"] .page-deck-card[data-deck-role="entering"],
-[data-lite-mode="true"] .page-deck-card[data-deck-role="leaving"],
 [data-lite-mode="true"] .analysis-radar-expand,
 [data-lite-mode="true"] .analysis-radar-glow,
 [data-lite-mode="true"] .analysis-radar-sweep,
@@ -825,7 +776,11 @@ code {
   animation: none !important;
 }
 
-[data-lite-mode="true"] .ornament-reveal {
+[data-lite-mode="true"] .ornament-reveal,
+[data-lite-mode="true"] .chart-bar-replay,
+[data-lite-mode="true"] .chart-gauge-replay,
+[data-lite-mode="true"] .chart-polygon-replay,
+[data-lite-mode="true"] .fi-bar-grow {
   transition: none !important;
   opacity: 1 !important;
   transform: none !important;
@@ -858,15 +813,17 @@ code {
   .hero-drone-pass,
   .pipeline-flow-line,
   .pipeline-flow-line-reverse,
-  .page-deck-card[data-deck-role="entering"],
-  .page-deck-card[data-deck-role="leaving"],
   .analysis-radar-expand,
   .analysis-radar-glow,
   .analysis-radar-sweep,
   .analysis-results-enter {
     animation: none !important;
   }
-  .ornament-reveal {
+  .ornament-reveal,
+  .chart-bar-replay,
+  .chart-gauge-replay,
+  .chart-polygon-replay,
+  .fi-bar-grow {
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
