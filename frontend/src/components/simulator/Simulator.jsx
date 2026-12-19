@@ -1,4 +1,5 @@
 import { AlertCircle } from 'lucide-react'
+import SectionHeader from '../layout/SectionHeader'
 import CommuteMap from './CommuteMap'
 import MlModelsSidePanel from './MlModelsSidePanel'
 
@@ -10,21 +11,15 @@ export default function Simulator(props) {
   } = props
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-4 sm:space-y-5">
-      {/* Compact Header agar ControlPanel + Peta + Panel 3 Model muat utuh dalam 1 layar */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-1.5">
-        <div className="space-y-1">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-400">
-            02 &bull; Simulasi
-          </p>
-          <h2 className="text-xl sm:text-2xl font-bold text-zinc-50 tracking-tight">
-            Atur Rute &amp; Pantau Peta
-          </h2>
-        </div>
-        <p className="text-xs text-zinc-400">
-          Isi lokasi, pilih jam berangkat, lalu jalankan analisis.
-        </p>
-      </header>
+    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-5 sm:space-y-6">
+      <SectionHeader
+        chapter="02"
+        kicker="Simulasi"
+        title="Simulasi Rute"
+        subtitle="Isi lokasi, atur jam berangkat, pantau 3 model & rute langsung di peta."
+        tone="emerald"
+        compact
+      />
 
       {errorMsg && (
         <div
@@ -36,7 +31,7 @@ export default function Simulator(props) {
         </div>
       )}
 
-      {/* Cockpit UTUH tanpa ScrollReveal opacity-0 agar peta selalu stabil & tajam */}
+      {/* Cockpit UTUH — Peta tidak dibungkus opacity-0 reset */}
       <CommuteMap
         {...props}
         onAnalyze={handleAnalyze}

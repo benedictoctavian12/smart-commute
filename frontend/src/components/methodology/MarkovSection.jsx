@@ -21,8 +21,8 @@ export default function MarkovSection() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-      {/* Left: Interactive 3x3 Transition Matrix */}
-      <ScrollReveal delay={50} className="lg:col-span-7 flex flex-col">
+      {/* Left: Interactive 3x3 Transition Matrix (Horizontal Slide-In Left) */}
+      <ScrollReveal variant="slide-left" delay={50} className="lg:col-span-7 flex flex-col">
         <div className="flex-1 rounded-xl bg-[#13161b] border border-white/10 overflow-hidden flex flex-col divide-y divide-white/10">
           <div className="px-4 py-3 bg-[#101318] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -141,8 +141,8 @@ export default function MarkovSection() {
         </div>
       </ScrollReveal>
 
-      {/* Right: Clean State Transition Graph + Concise Takeaways */}
-      <ScrollReveal delay={110} className="lg:col-span-5 flex flex-col">
+      {/* Right: Clean State Transition Graph + Concise Takeaways (Horizontal Slide-In Right) */}
+      <ScrollReveal variant="slide-right" delay={110} className="lg:col-span-5 flex flex-col">
         <div className="flex-1 rounded-xl bg-[#13161b] border border-white/10 overflow-hidden flex flex-col divide-y divide-white/10">
           <div className="px-4 py-3 bg-[#101318] flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-zinc-100">

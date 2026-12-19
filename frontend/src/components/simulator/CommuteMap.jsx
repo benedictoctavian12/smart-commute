@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import { Lock, MapPin, Unlock, X } from 'lucide-react'
+import ScrollReveal from '../three/ScrollReveal'
 import ControlPanel from './ControlPanel'
 import RoutePills from './commutemap/RoutePills'
 import RouteLayers from './commutemap/RouteLayers'
@@ -100,19 +101,21 @@ export default function CommuteMap(props) {
 
   return (
     <div className="w-full flex flex-col gap-4">
-      {/* 1. Blok Input Terstruktur Tunggal */}
-      <ControlPanel
-        {...props}
-        pickingTarget={pickingTarget}
-        setPickingTarget={setPickingTarget}
-        resolvingPin={resolvingPin}
-        onSwapLocations={props.onSwapLocations || handleSwapLocations}
-        onApplyPreset={props.onApplyPreset || handleApplyPreset}
-        onSearchOrigin={props.onSearchOrigin || handleSearchOrigin}
-        onSearchDest={props.onSearchDest || handleSearchDest}
-        onAnalyze={props.onAnalyze || handleAnalyze}
-        loading={loading}
-      />
+      {/* 1. Blok Input Terstruktur Tunggal (Slide-In Ringan, Peta Tetap Stabil) */}
+      <ScrollReveal variant="slide-left">
+        <ControlPanel
+          {...props}
+          pickingTarget={pickingTarget}
+          setPickingTarget={setPickingTarget}
+          resolvingPin={resolvingPin}
+          onSwapLocations={props.onSwapLocations || handleSwapLocations}
+          onApplyPreset={props.onApplyPreset || handleApplyPreset}
+          onSearchOrigin={props.onSearchOrigin || handleSearchOrigin}
+          onSearchDest={props.onSearchDest || handleSearchDest}
+          onAnalyze={props.onAnalyze || handleAnalyze}
+          loading={loading}
+        />
+      </ScrollReveal>
 
       {/* 2. Frame Peta Ramping Terpadu + Panel Vertikal 3 Model ML (Desktop 1 Layar, <lg Vertikal) */}
       <div
@@ -280,7 +283,11 @@ export default function CommuteMap(props) {
           </div>
         </div>
 
-        {sidePanel && <div className="min-w-0">{sidePanel}</div>}
+        {sidePanel && (
+          <ScrollReveal variant="slide-right" delay={70} className="min-w-0 h-full">
+            {sidePanel}
+          </ScrollReveal>
+        )}
       </div>
     </div>
   )

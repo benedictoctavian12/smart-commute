@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react'
-import { SignalLatticeBackdrop } from '../layout/SectionBackdrops'
+import {
+  SignalLatticeBackdrop,
+  SubtleTransitBackdrop,
+} from '../layout/SectionBackdrops'
+import SectionHeader from '../layout/SectionHeader'
 import ScrollReveal from '../three/ScrollReveal'
 import EvaluationSteps from './EvaluationSteps'
 import MarkovSection from './MarkovSection'
@@ -66,33 +70,26 @@ export default function Methodology() {
 
   return (
     <>
-      {/* 04. #evaluasi — Evaluasi 3 Model ML */}
+      {/* 04. #evaluasi — Evaluasi 3 Model ML (Clip/Wipe Reveal + Chart Draw) */}
       <section
         id="evaluasi"
-        className="story-section theme-evaluasi scroll-mt-14 min-h-[85vh] py-24 md:py-36 flex flex-col justify-center overflow-x-clip"
+        className="story-section snap-start scroll-mt-16 min-h-[92vh] py-24 md:py-32 flex flex-col justify-center overflow-x-clip"
       >
         <SignalLatticeBackdrop />
 
         <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
-          <ScrollReveal>
-            <header className="flex flex-col md:flex-row md:items-end justify-between gap-3">
-              <div className="space-y-1.5">
-                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-400">
-                  04 &bull; Evaluasi Model ML
-                </p>
-                <h2 className="text-2xl sm:text-3xl font-bold text-zinc-50 tracking-tight">
-                  Performa 3 Model Prediksi
-                </h2>
-              </div>
-              <p className="text-xs sm:text-sm text-zinc-400 max-w-md">
-                R², MAE/RMSE, ROC-AUC, dan bobot fitur untuk kemacetan, PM2.5, serta risiko telat.
-              </p>
-            </header>
+          <ScrollReveal variant="clip-wipe">
+            <SectionHeader
+              chapter="04"
+              kicker="Evaluasi Model ML"
+              title="Evaluasi 3 Model"
+              subtitle="Metrik R², MAE/RMSE, ROC-AUC, dan bobot fitur untuk kemacetan, PM2.5, serta risiko telat."
+              tone="emerald"
+            />
           </ScrollReveal>
 
-          {/* Compact 3-Model KPI Strip */}
-          <ScrollReveal delay={60}>
-            <div className="rounded-xl bg-[#13161b] border border-white/10 overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
+          <ScrollReveal variant="clip-wipe" delay={70}>
+            <div className="rounded-xl bg-[#13161b]/95 border border-white/10 overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
               {teaserModels.map((model) => (
                 <div
                   key={model.tag}
@@ -119,59 +116,51 @@ export default function Methodology() {
         </div>
       </section>
 
-      {/* 05. #markov — Teori Markov Chain */}
+      {/* 05. #markov — Teori Markov Chain (Horizontal Slide-Swap) */}
       <section
         id="markov"
-        className="story-section theme-markov scroll-mt-14 min-h-[85vh] py-24 md:py-36 flex flex-col justify-center overflow-x-clip"
+        className="story-section snap-start scroll-mt-16 min-h-[92vh] py-24 md:py-32 flex flex-col justify-center overflow-x-clip"
       >
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
-          <ScrollReveal>
-            <header className="flex flex-col md:flex-row md:items-end justify-between gap-3">
-              <div className="space-y-1.5">
-                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-400">
-                  05 &bull; Teori Markov Chain
-                </p>
-                <h2 className="text-2xl sm:text-3xl font-bold text-zinc-50 tracking-tight">
-                  Transisi Kondisi Lalu Lintas &amp; Cuaca
-                </h2>
-              </div>
-              <p className="text-xs sm:text-sm text-zinc-400 max-w-md">
-                Peluang perubahan kondisi antar jam berangkat hanya bergantung pada status saat ini.
-              </p>
-            </header>
+        <SubtleTransitBackdrop tone="amber" />
+
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+          <ScrollReveal variant="rise">
+            <SectionHeader
+              chapter="05"
+              kicker="Teori Markov Chain"
+              title="Transisi Lalu Lintas"
+              subtitle="Peluang perubahan kondisi antar jam berangkat hanya bergantung pada status saat ini."
+              tone="amber"
+            />
           </ScrollReveal>
 
           <MarkovSection />
         </div>
       </section>
 
-      {/* 06. #hmm — Teori Hidden Markov Model */}
+      {/* 06. #hmm — Teori Hidden Markov Model (Depth Zoom) */}
       <section
         id="hmm"
-        className="story-section theme-hmm scroll-mt-14 min-h-[85vh] py-24 md:py-36 flex flex-col justify-center overflow-x-clip"
+        className="story-section snap-start scroll-mt-16 min-h-[92vh] py-24 md:py-32 flex flex-col justify-center overflow-x-clip"
       >
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
-          <ScrollReveal>
-            <header className="flex flex-col md:flex-row md:items-end justify-between gap-3">
-              <div className="space-y-1.5">
-                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-amber-400">
-                  06 &bull; Hidden Markov Model
-                </p>
-                <h2 className="text-2xl sm:text-3xl font-bold text-zinc-50 tracking-tight">
-                  Ketidakpastian &amp; Joint Likelihood
-                </h2>
-              </div>
-              <p className="text-xs sm:text-sm text-zinc-400 max-w-md">
-                Memetakan kondisi laten (cuaca mikro &amp; kepadatan ruas) ke observasi durasi serta risiko telat.
-              </p>
-            </header>
+        <SubtleTransitBackdrop tone="indigo" />
+
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+          <ScrollReveal variant="depth-zoom">
+            <SectionHeader
+              chapter="06"
+              kicker="Hidden Markov Model"
+              title="Ketidakpastian & Likelihood"
+              subtitle="Memetakan kondisi laten (cuaca mikro & kepadatan ruas) ke observasi durasi serta risiko telat."
+              tone="indigo"
+            />
           </ScrollReveal>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            <ScrollReveal delay={50} className="lg:col-span-5 flex flex-col">
+            <ScrollReveal variant="depth-zoom" delay={60} className="lg:col-span-5 flex flex-col">
               <HmmSection />
             </ScrollReveal>
-            <ScrollReveal delay={110} className="lg:col-span-7 flex flex-col">
+            <ScrollReveal variant="depth-zoom" delay={120} className="lg:col-span-7 flex flex-col">
               <JointLikelihoodCard />
             </ScrollReveal>
           </div>

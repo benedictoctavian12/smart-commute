@@ -130,13 +130,13 @@ export default function Navbar({
         </div>
       </div>
 
-      {/* Hairline Long-Scroll Progress Bar */}
+      {/* 2px Smooth Scroll Progress Hairline */}
       <div
         aria-hidden="true"
-        className="absolute bottom-0 left-0 right-0 h-[1px] bg-white/[0.04] overflow-hidden"
+        className="absolute bottom-0 left-0 right-0 h-[2px] bg-white/[0.05] overflow-hidden"
       >
         <div
-          className="h-full bg-emerald-500/80 transition-[width] duration-150 ease-out"
+          className="h-full bg-gradient-to-r from-emerald-500/85 via-emerald-400 to-amber-400/75 transition-[width] duration-150 ease-out"
           style={{ width: `${resolvedProgress}%` }}
         />
       </div>

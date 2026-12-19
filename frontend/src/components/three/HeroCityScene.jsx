@@ -34,7 +34,7 @@ export default function HeroCityScene({ paused = false, className = '' }) {
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none select-none absolute inset-0 overflow-hidden ${className}`}
+      className={`backdrop-fade-mask pointer-events-none select-none absolute inset-0 overflow-hidden ${className}`}
     >
       {/* Soft top-right atmospheric depth glow */}
       <div

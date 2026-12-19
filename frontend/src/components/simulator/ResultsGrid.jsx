@@ -215,8 +215,8 @@ export default function ResultsGrid({
   }
 
   return (
-    <ScrollReveal delay={70}>
-      <div className="rounded-xl bg-[#13161b] border border-white/10 overflow-hidden divide-y divide-white/10">
+    <ScrollReveal variant="card-3d" delay={80}>
+      <div className="rounded-xl bg-[#13161b]/95 border border-white/10 overflow-hidden divide-y divide-white/10">
         {/* Unified Comparison Header */}
         <div className="px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>

@@ -3,7 +3,12 @@ import { ArrowRight, ArrowUp, Compass } from 'lucide-react'
 import Navbar from './components/layout/Navbar'
 import SideNavRail from './components/layout/SideNavRail'
 import TripNotesDrawer from './components/layout/TripNotesDrawer'
-import { CorridorDriftBackdrop } from './components/layout/SectionBackdrops'
+import SectionHeader from './components/layout/SectionHeader'
+import {
+  CorridorDriftBackdrop,
+  GlobalAmbientBackground,
+  SubtleTransitBackdrop,
+} from './components/layout/SectionBackdrops'
 import Home from './components/home/Home'
 import Simulator from './components/simulator/Simulator'
 import AnalysisRevealStage from './components/simulator/AnalysisRevealStage'
@@ -77,7 +82,7 @@ function AppShell() {
     [liteMode]
   )
 
-  // Passive scrollspy + top hairline progress bar
+  // Passive scrollspy + 2px top progress bar
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
 
@@ -89,13 +94,12 @@ function AppShell() {
       const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0
       setNavProgress(pct)
 
-      // Bottom-of-page safeguard -> highlight last section (#hmm)
       if (docHeight > 0 && scrollTop >= docHeight - 48) {
         setActiveSection(SECTION_IDS[SECTION_IDS.length - 1])
         return
       }
 
-      const anchorOffset = Math.min(window.innerHeight * 0.36, 280)
+      const anchorOffset = Math.min(window.innerHeight * 0.38, 300)
       let current = SECTION_IDS[0]
       for (const id of SECTION_IDS) {
         const el = document.getElementById(id)
@@ -162,13 +166,16 @@ function AppShell() {
     simulator.results.length > 0
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip bg-[#0e1013] text-zinc-100 font-sans antialiased selection:bg-emerald-500/25 selection:text-emerald-200">
+    <div className="relative min-h-screen w-full overflow-x-clip text-zinc-100 font-sans antialiased selection:bg-emerald-500/25 selection:text-emerald-200">
+      {/* Single Seamless Global Fixed Background with Cross-Fading Section Moods */}
+      <GlobalAmbientBackground activeSection={activeSection} />
+
       <GlassyLoader
         isVisible={isLoading}
         message="Menyiapkan perencana rute..."
       />
 
-      {/* Persistent Fixed Editorial Navbar */}
+      {/* Persistent Fixed Editorial Navbar + 2px Scroll Progress Bar */}
       <Navbar
         activeSection={activeSection}
         onNavigate={scrollToSection}
@@ -191,12 +198,12 @@ function AppShell() {
       {/* Middle-Right Section Progress Rail (Hidden on Narrow Mobile) */}
       <SideNavRail activeSection={activeSection} onNavigate={scrollToSection} />
 
-      {/* Long-Scroll Storytelling Main Document */}
-      <main className="pt-14 w-full">
-        {/* 01. #beranda — Hero Ringkas */}
+      {/* Seamless Long-Scroll Storytelling Main Document */}
+      <main className="relative z-10 pt-14 w-full md:snap-y md:snap-proximity">
+        {/* 01. #beranda — Hero Ringkas + Scroll Guidance */}
         <section
           id="beranda"
-          className="story-section theme-beranda scroll-mt-14 min-h-[88vh] py-24 md:py-36 flex flex-col justify-center overflow-x-clip"
+          className="story-section snap-start scroll-mt-16 min-h-[92vh] py-24 md:py-32 flex flex-col justify-between overflow-x-clip"
         >
           <Home
             onStart={() => scrollToSection('simulasi')}
@@ -207,7 +214,7 @@ function AppShell() {
         {/* 02. #simulasi — Cockpit Peta & Input (UTUH, tanpa opacity-0 reset pada peta) */}
         <section
           id="simulasi"
-          className="story-section theme-simulasi scroll-mt-14 min-h-[85vh] py-24 md:py-32 flex flex-col justify-center overflow-x-clip"
+          className="story-section snap-start scroll-mt-16 min-h-[92vh] py-24 md:py-32 flex flex-col justify-center overflow-x-clip"
         >
           <CorridorDriftBackdrop />
           <div className="relative z-10 w-full">
@@ -218,26 +225,22 @@ function AppShell() {
           </div>
         </section>
 
-        {/* 03. #hasil — Hasil Analisis & Rekomendasi */}
+        {/* 03. #hasil — Hasil Analisis & Rekomendasi (3D Perspective Card Rise) */}
         <section
           id="hasil"
-          className="story-section theme-hasil scroll-mt-14 min-h-[85vh] py-24 md:py-36 flex flex-col justify-center overflow-x-clip"
+          className="story-section snap-start scroll-mt-16 min-h-[92vh] py-24 md:py-32 flex flex-col justify-center overflow-x-clip"
         >
-          <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
-            <ScrollReveal>
-              <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-                <div className="space-y-1">
-                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-400">
-                    03 &bull; Hasil Analisis
-                  </p>
-                  <h2 className="text-2xl sm:text-3xl font-bold text-zinc-50 tracking-tight">
-                    Rekomendasi Moda &amp; Estimasi Rute
-                  </h2>
-                </div>
-                <p className="text-xs text-zinc-400">
-                  KRL &bull; Motor &bull; Mobil
-                </p>
-              </header>
+          <SubtleTransitBackdrop tone="emerald" />
+
+          <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+            <ScrollReveal variant="rise">
+              <SectionHeader
+                chapter="03"
+                kicker="Hasil Analisis"
+                title="Rekomendasi Moda"
+                subtitle="Perbandingan KRL, Motor, dan Mobil berdasarkan durasi, cuaca, risiko telat, serta nota perjalanan."
+                tone="emerald"
+              />
             </ScrollReveal>
 
             {showRevealAnimation ? (
@@ -269,8 +272,8 @@ function AppShell() {
                 />
               </div>
             ) : (
-              <ScrollReveal delay={60}>
-                <div className="rounded-xl bg-[#13161b] border border-dashed border-white/15 px-6 py-12 sm:py-16 text-center flex flex-col items-center justify-center gap-4">
+              <ScrollReveal variant="card-3d" delay={60}>
+                <div className="rounded-xl bg-[#13161b]/90 border border-dashed border-white/15 px-6 py-12 sm:py-16 text-center flex flex-col items-center justify-center gap-4">
                   <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400">
                     <Compass className="w-5 h-5" />
                   </div>
@@ -311,7 +314,7 @@ function AppShell() {
       </main>
 
       {/* Minimalist Persistent Footer */}
-      <footer className="w-full border-t border-white/[0.08] bg-[#0b0d10] py-8 px-4 sm:px-6">
+      <footer className="relative z-10 w-full border-t border-white/[0.06] bg-[#0b0d11]/70 backdrop-blur-sm py-8 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
           <p className="text-zinc-400">
             SmartCommute &mdash; Perencana Perjalanan Multimoda

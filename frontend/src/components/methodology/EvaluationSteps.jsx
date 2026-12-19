@@ -111,10 +111,10 @@ export default function EvaluationSteps({ onStatusLoaded }) {
         </div>
       )}
 
-      {/* Highlight Row: Smooth Area Risk Trend + 5-Axis Factor Radar */}
+      {/* Highlight Row: Smooth Area Risk Trend + 5-Axis Factor Radar (Clip-Wipe + Chart Draw) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <ScrollReveal delay={70} className="lg:col-span-7">
-          <div className="h-full rounded-xl bg-[#13161b] border border-white/10 p-4 sm:p-5">
+        <ScrollReveal variant="clip-wipe" delay={70} className="lg:col-span-7">
+          <div className="h-full rounded-xl bg-[#13161b]/95 border border-white/10 p-4 sm:p-5">
             <SmoothAreaLineChartSvg
               points={HOURLY_RISK_TREND}
               title="Tren Risiko Telat per Jam"
@@ -126,8 +126,8 @@ export default function EvaluationSteps({ onStatusLoaded }) {
           </div>
         </ScrollReveal>
 
-        <ScrollReveal delay={120} className="lg:col-span-5">
-          <div className="h-full rounded-xl bg-[#13161b] border border-white/10 p-4 sm:p-5">
+        <ScrollReveal variant="clip-wipe" delay={130} className="lg:col-span-5">
+          <div className="h-full rounded-xl bg-[#13161b]/95 border border-white/10 p-4 sm:p-5">
             <FactorRadarChartSvg
               axes={radarAxes}
               tone="emerald"
@@ -145,7 +145,7 @@ export default function EvaluationSteps({ onStatusLoaded }) {
           ))}
         </div>
       ) : (
-        <ScrollReveal delay={90}>
+        <ScrollReveal variant="clip-wipe" delay={90}>
           <div className="space-y-3.5">
             <div className="flex items-center justify-between px-1 text-[11px]">
               <span className="uppercase tracking-wider text-zinc-400 font-medium">
