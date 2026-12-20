@@ -48,7 +48,7 @@ def train_delay_model(refresh_data: bool = True) -> Dict[str, Any]:
         )
 
         model = RandomForestClassifier(
-            n_estimators=120, max_depth=12, min_samples_split=6,
+            n_estimators=80, max_depth=10, min_samples_split=6,
             min_samples_leaf=4, random_state=42, n_jobs=-1,
         )
         model.fit(X_train, y_train)

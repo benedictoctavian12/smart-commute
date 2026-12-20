@@ -1,0 +1,8 @@
+# Exclude local tests, caches, virtualenvs, and non-runtime files from Vercel uploads
+backend/tests/
+backend/venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+README.md
+frontend/README.md

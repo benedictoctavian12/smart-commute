@@ -4,7 +4,12 @@
     "backend": {
       "root": "backend",
       "framework": "fastapi",
-      "entrypoint": "app.main:app"
+      "entrypoint": "app.main:app",
+      "functions": {
+        "**/*.py": {
+          "excludeFiles": "{tests/**,backend/tests/**,**/__pycache__/**,**/*.pyc,**/*.pyo,.pytest_cache/**,venv/**}"
+        }
+      }
     },
     "frontend": {
       "root": "frontend",
