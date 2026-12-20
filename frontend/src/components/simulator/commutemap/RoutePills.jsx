@@ -19,22 +19,22 @@ export default function RoutePills({
         const stCount = seg?.stations_passed?.length || 0
 
         return (
-          <div key={r.id} className="relative group">
+          <div key={r.id} className="relative group max-w-full">
             <button
               type="button"
               disabled={disabled}
               onClick={() => !disabled && onSelectRoute && onSelectRoute(r.id)}
-              className={`focus-lift px-2.5 py-1 rounded-md text-xs font-medium border flex items-center gap-2 cursor-pointer ${
+              className={`focus-lift px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium border flex items-center gap-1.5 sm:gap-2 max-w-full cursor-pointer ${
                 isSelected
                   ? 'bg-emerald-500/15 text-emerald-200 border-emerald-500/40'
                   : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-zinc-200 hover:bg-white/[0.06]'
               }`}
             >
-              <span className="truncate max-w-[140px] sm:max-w-[180px]">
+              <span className="truncate max-w-[165px] sm:max-w-[180px]">
                 {r.label}
               </span>
               <span
-                className={`text-[11px] tabular-nums ${
+                className={`text-[10.5px] sm:text-[11px] tabular-nums shrink-0 ${
                   isSelected ? 'text-emerald-300 font-semibold' : 'text-zinc-500'
                 }`}
               >

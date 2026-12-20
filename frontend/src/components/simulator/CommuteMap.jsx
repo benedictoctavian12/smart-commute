@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import { Lock, MapPin, Unlock, X } from 'lucide-react'
@@ -17,16 +17,8 @@ L.Icon.Default.mergeOptions({
 function MapController({ centerCoords, originCoords, destCoords, scrollZoomEnabled }) {
   const map = useMap()
 
-  useEffect(() => {
-    if (scrollZoomEnabled) {
-      map.scrollWheelZoom.enable()
-    } else {
-      map.scrollWheelZoom.disable()
-    }
-  }, [map, scrollZoomEnabled])
-
-  useEffect(() => {
-    const syncViewport = (animate = true) => {
+  const syncViewport = useCallback(
+    (animate = true) => {
       if (originCoords && destCoords) {
         const bounds = L.latLngBounds([originCoords, destCoords])
         if (bounds.isValid()) {
@@ -42,17 +34,82 @@ function MapController({ centerCoords, originCoords, destCoords, scrollZoomEnabl
       if (centerCoords) {
         map.flyTo(centerCoords, 13, { duration: animate ? 1.0 : 0 })
       }
-    }
+    },
+    [centerCoords, originCoords, destCoords, map]
+  )
 
+  const syncViewportRef = useRef(syncViewport)
+  useEffect(() => {
+    syncViewportRef.current = syncViewport
+  }, [syncViewport])
+
+  useEffect(() => {
+    if (scrollZoomEnabled) {
+      map.scrollWheelZoom.enable()
+    } else {
+      map.scrollWheelZoom.disable()
+    }
+  }, [map, scrollZoomEnabled])
+
+  useEffect(() => {
     syncViewport(true)
+  }, [syncViewport])
 
-    const handleResize = () => {
-      map.invalidateSize()
-      syncViewport(false)
+  useEffect(() => {
+    const container = map.getContainer()
+    let rafId = null
+    let lastWidth = container?.clientWidth || 0
+    let lastHeight = container?.clientHeight || 0
+
+    const scheduleInvalidate = (shouldResync = false) => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId)
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null
+        map.invalidateSize({ animate: false })
+        if (shouldResync) {
+          syncViewportRef.current?.(false)
+        }
+      })
     }
-    window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [centerCoords, originCoords, destCoords, map])
+
+    const mountTimer = window.setTimeout(() => {
+      map.invalidateSize({ animate: false })
+    }, 150)
+
+    let resizeObserver = null
+    if (typeof ResizeObserver !== 'undefined' && container) {
+      resizeObserver = new ResizeObserver((entries) => {
+        const entry = entries[0]
+        const nextWidth = Math.round(entry?.contentRect?.width ?? container.clientWidth)
+        const nextHeight = Math.round(entry?.contentRect?.height ?? container.clientHeight)
+        if (nextWidth === lastWidth && nextHeight === lastHeight) return
+
+        const becameVisible =
+          (lastWidth === 0 || lastHeight === 0) && nextWidth > 0 && nextHeight > 0
+        lastWidth = nextWidth
+        lastHeight = nextHeight
+
+        if (nextWidth > 0 && nextHeight > 0) {
+          scheduleInvalidate(becameVisible)
+        }
+      })
+      resizeObserver.observe(container)
+    }
+
+    const handleWindowResize = () => {
+      scheduleInvalidate(true)
+    }
+    window.addEventListener('resize', handleWindowResize)
+    window.addEventListener('orientationchange', handleWindowResize)
+
+    return () => {
+      window.clearTimeout(mountTimer)
+      if (rafId !== null) window.cancelAnimationFrame(rafId)
+      if (resizeObserver) resizeObserver.disconnect()
+      window.removeEventListener('resize', handleWindowResize)
+      window.removeEventListener('orientationchange', handleWindowResize)
+    }
+  }, [map])
 
   return null
 }
@@ -135,23 +192,23 @@ export default function CommuteMap(props) {
           }`}
         >
           {/* Dedicated Map Toolbar Header (Status Rute Aktif + Pilihan Jalur + Toggle Wheel Zoom) */}
-          <div className="px-3.5 sm:px-4 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5 bg-[#101318]">
-            <div className="flex items-center gap-2 min-w-0 text-xs">
+          <div className="shrink-0 px-3 sm:px-4 py-2 sm:py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 bg-[#101318]">
+            <div className="flex items-center gap-2 min-w-0 max-w-full text-xs">
               <span className="relative flex h-2 w-2 shrink-0">
                 <span className="animate-live-breath absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
               {activeRoute ? (
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-                  <span className="text-zinc-200 font-medium truncate max-w-[180px] sm:max-w-[290px]">
+                <div className="flex flex-wrap items-center gap-x-1.5 sm:gap-x-2 gap-y-0.5 min-w-0">
+                  <span className="text-zinc-200 font-medium truncate max-w-[210px] sm:max-w-[290px]">
                     {activeRoute.label}
                   </span>
                   <span className="text-zinc-600">&bull;</span>
-                  <span className="text-zinc-400 tabular-nums">
+                  <span className="text-zinc-400 tabular-nums shrink-0">
                     {activeRoute.distance_km ?? 0} km
                   </span>
                   <span className="text-zinc-600">&bull;</span>
-                  <span className="text-emerald-400 font-medium tabular-nums">
+                  <span className="text-emerald-400 font-medium tabular-nums shrink-0">
                     &plusmn;{activeRoute.duration_minutes ?? 0} mnt
                   </span>
                 </div>
@@ -160,7 +217,7 @@ export default function CommuteMap(props) {
               )}
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap max-w-full">
               <RoutePills
                 routesPreview={routesPreview}
                 selectedRouteId={selectedRouteId}
@@ -227,42 +284,44 @@ export default function CommuteMap(props) {
             </div>
           </div>
 
-          {/* Kanvas Peta Leaflet (Tanpa opacity-0 reset, scrollWheelZoom terkendali) */}
+          {/* Kanvas Peta Leaflet (Tinggi eksplisit di mobile/tablet, fleksibel di desktop) */}
           <div
-            className={`relative w-full h-[330px] sm:h-[400px] lg:h-[420px] flex-1 bg-[#0e1013] ${
+            className={`relative w-full min-h-[340px] h-[48svh] sm:h-[420px] lg:min-h-[420px] lg:flex-1 lg:h-auto flex-none bg-[#0e1013] ${
               isPicking ? 'map-picking-cursor' : ''
             }`}
           >
-            <MapContainer
-              center={originCoords || [-6.1754, 106.8272]}
-              zoom={12}
-              scrollWheelZoom={false}
-              className="w-full h-full z-0"
-            >
-              <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                className="map-tiles-dark"
-              />
-              <MapController
-                centerCoords={activeFocus}
-                originCoords={originCoords}
-                destCoords={destCoords}
-                scrollZoomEnabled={scrollZoomEnabled}
-              />
-              <MapPicker
-                pickingTarget={pickingTarget}
-                onPickLocation={props.onPickLocation || handlePickLocation}
-              />
-              <RouteLayers
-                {...props}
-                onPickLocation={props.onPickLocation || handlePickLocation}
-              />
-            </MapContainer>
+            <div className="absolute inset-0">
+              <MapContainer
+                center={originCoords || [-6.1754, 106.8272]}
+                zoom={12}
+                scrollWheelZoom={false}
+                className="w-full h-full z-0"
+              >
+                <TileLayer
+                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  className="map-tiles-dark"
+                />
+                <MapController
+                  centerCoords={activeFocus}
+                  originCoords={originCoords}
+                  destCoords={destCoords}
+                  scrollZoomEnabled={scrollZoomEnabled}
+                />
+                <MapPicker
+                  pickingTarget={pickingTarget}
+                  onPickLocation={props.onPickLocation || handlePickLocation}
+                />
+                <RouteLayers
+                  {...props}
+                  onPickLocation={props.onPickLocation || handlePickLocation}
+                />
+              </MapContainer>
+            </div>
           </div>
 
           {/* Clean Frame Footer Legend */}
-          <div className="px-3.5 sm:px-4 py-2 border-t border-white/10 bg-[#101318] flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+          <div className="shrink-0 px-3 sm:px-4 py-2 border-t border-white/10 bg-[#101318] flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
             <div className="flex flex-wrap items-center gap-3.5">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
