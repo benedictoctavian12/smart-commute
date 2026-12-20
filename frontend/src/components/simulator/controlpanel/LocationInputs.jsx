@@ -49,7 +49,7 @@ export default function LocationInputs({
               value={originText ?? ''}
               onChange={(e) => setOriginText(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && onSearchOrigin && onSearchOrigin()}
-              placeholder="Ketik alamat asal..."
+              placeholder="Contoh: BSD City, Bandara Soetta, Monas..."
               className="w-full min-w-0 bg-transparent text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none mt-0.5"
             />
           </div>
@@ -110,7 +110,7 @@ export default function LocationInputs({
               value={destText ?? ''}
               onChange={(e) => setDestText(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && onSearchDest && onSearchDest()}
-              placeholder="Ketik lokasi tujuan..."
+              placeholder="Contoh: SCBD, Bundaran HI, Stasiun Bekasi..."
               className="w-full min-w-0 bg-transparent text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none mt-0.5"
             />
           </div>

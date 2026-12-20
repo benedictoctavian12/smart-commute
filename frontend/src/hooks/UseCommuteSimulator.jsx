@@ -6,6 +6,7 @@ import {
   getTodayDateISO,
   normalizeDateISO,
 } from '../utils/dateUtils'
+import { pickRandomPublicLocationPair } from '../utils/publicLocations'
 
 const REVEAL_EXPAND_DURATION_MS = 880
 
@@ -20,11 +21,14 @@ function isReducedMotionActive() {
 }
 
 export function useCommuteSimulator() {
+  // Pasangan lokasi publik acak (origin !== destination) saat pertama kali dibuka
+  const [initialPair] = useState(() => pickRandomPublicLocationPair())
+
   // Koordinat & input teks
-  const [originCoords, setOriginCoords] = useState([-6.1301, 106.6930])
-  const [destCoords, setDestCoords] = useState([-6.2018, 106.7822])
-  const [originText, setOriginText] = useState('Citra 2 Extension, Jakarta Barat')
-  const [destText, setDestText] = useState('BINUS Anggrek')
+  const [originCoords, setOriginCoords] = useState(() => initialPair.originCoords)
+  const [destCoords, setDestCoords] = useState(() => initialPair.destCoords)
+  const [originText, setOriginText] = useState(() => initialPair.originText)
+  const [destText, setDestText] = useState(() => initialPair.destText)
   const [activeFocus, setActiveFocus] = useState(null)
 
   // Mode pinpoint peta eksplisit

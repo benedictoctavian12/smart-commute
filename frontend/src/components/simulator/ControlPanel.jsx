@@ -15,33 +15,7 @@ import {
   getDateDayOffset,
   getTodayDateISO,
 } from '../../utils/dateUtils'
-
-const JAKARTA_PRESETS = [
-  {
-    id: 'citra-binus',
-    label: 'Citra 2 → BINUS',
-    originText: 'Citra 2 Extension, Jakarta Barat',
-    originCoords: [-6.1301, 106.6930],
-    destText: 'BINUS Anggrek',
-    destCoords: [-6.2018, 106.7822],
-  },
-  {
-    id: 'bekasi-sudirman',
-    label: 'Bekasi → Sudirman',
-    originText: 'Stasiun Bekasi, Jawa Barat',
-    originCoords: [-6.2361, 107.0005],
-    destText: 'Dukuh Atas Sudirman, Jakarta Pusat',
-    destCoords: [-6.2008, 106.8228],
-  },
-  {
-    id: 'depok-scbd',
-    label: 'Depok → SCBD',
-    originText: 'Stasiun Depok Baru, Jawa Barat',
-    originCoords: [-6.3913, 106.8217],
-    destText: 'SCBD Sudirman, Jakarta Selatan',
-    destCoords: [-6.2248, 106.8097],
-  },
-]
+import { PUBLIC_ROUTE_PRESETS } from '../../utils/publicLocations'
 
 const MODE_OPTIONS = [
   { value: 'motorcycle', label: 'Motor', Icon: Bike },
@@ -313,13 +287,13 @@ export default function ControlPanel(props) {
               </div>
             </div>
 
-            {/* Preset Rute Cepat Jakarta */}
+            {/* Preset Rute Publik Jabodetabek */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/[0.07]">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10.5px] uppercase tracking-wider text-zinc-500 mr-1">
                   Preset:
                 </span>
-                {JAKARTA_PRESETS.map((preset) => {
+                {PUBLIC_ROUTE_PRESETS.map((preset) => {
                   const isActive =
                     originText === preset.originText && destText === preset.destText
                   return (

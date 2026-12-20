@@ -54,17 +54,18 @@ def fetch_open_meteo_historical_weather(
     lng: float = settings.DEFAULT_DEST_LNG,
     past_days: int = 90,
 ) -> List[Dict[str, Any]]:
-    """Fetch 90-day hourly historical weather from Open-Meteo with diurnal fallback."""
+    """Fetch hourly historical weather up to today from Open-Meteo with diurnal fallback."""
+    safe_past_days = max(1, min(92, int(past_days)))
     url = (
         f"{settings.WEATHER_URL}?latitude={lat}&longitude={lng}"
-        f"&past_days={past_days}&forecast_days=1"
+        f"&past_days={safe_past_days}&forecast_days=1"
         "&hourly=temperature_2m,precipitation,wind_speed_10m,weather_code&timezone=auto"
     )
     try:
         try:
-            client = httpx.Client(transport=httpx.HTTPTransport(local_address="0.0.0.0"), timeout=5.0)
+            client = httpx.Client(transport=httpx.HTTPTransport(local_address="0.0.0.0"), timeout=8.0)
         except Exception:
-            client = httpx.Client(timeout=5.0)
+            client = httpx.Client(timeout=8.0)
 
         with client:
             resp = client.get(url)
@@ -95,4 +96,4 @@ def fetch_open_meteo_historical_weather(
                     return parsed
     except Exception as exc:
         logger.warning("Open-Meteo fallback activated: %s", exc)
-    return _generate_fallback_weather_history(past_days=past_days)
+    return _generate_fallback_weather_history(past_days=safe_past_days)

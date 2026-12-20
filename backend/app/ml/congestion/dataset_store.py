@@ -1,8 +1,9 @@
 import csv
+import math
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
@@ -50,16 +51,104 @@ def ensure_dataset_ready() -> pd.DataFrame:
     return generate_bootstrap_dataset(min_rows=8000)
 
 
+def _parse_iso_timestamps(series: pd.Series) -> pd.Series:
+    """Parse mixed ISO8601 timestamps (with or without microseconds) reliably in UTC."""
+    try:
+        return pd.to_datetime(series, format="ISO8601", utc=True, errors="coerce")
+    except Exception:
+        return pd.to_datetime(series, utc=True, errors="coerce")
+
+
+def _index_weather_by_hour(weather_rows: List[Dict[str, Any]]) -> Dict[datetime, Dict[str, Any]]:
+    indexed: Dict[datetime, Dict[str, Any]] = {}
+    for row in weather_rows:
+        try:
+            dt = datetime.fromisoformat(str(row["timestamp"]))
+            dt = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+            indexed[dt.replace(minute=0, second=0, microsecond=0)] = row
+        except Exception:
+            continue
+    return indexed
+
+
 def refresh_daily_weather_data(lat: float = settings.DEFAULT_DEST_LAT, lng: float = settings.DEFAULT_DEST_LNG) -> pd.DataFrame:
-    """Pull latest 24h weather from Open-Meteo and append 96 new traffic-weather rows."""
+    """
+    Pull historical weather from Open-Meteo dynamically up to today (catching up any
+    multi-day gap since the last sync) and append deduplicated BPR traffic-weather rows.
+    """
     df = ensure_dataset_ready()
-    recent = fetch_open_meteo_historical_weather(lat=lat, lng=lng, past_days=2)
-    tail = recent[-24:] if len(recent) >= 24 else recent
-    if not tail:
+    now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+
+    ts_all = _parse_iso_timestamps(df["timestamp"]) if "timestamp" in df.columns else pd.Series(dtype="datetime64[ns, UTC]")
+    sync_mask = df["source"].isin(["daily_weather_sync", "bootstrap_open_meteo_90d"]) if "source" in df.columns else pd.Series(True, index=df.index)
+    sync_ts = ts_all[sync_mask].dropna() if len(ts_all) > 0 else ts_all
+    last_sync_ts = sync_ts.max().to_pydatetime() if len(sync_ts) > 0 else (ts_all.dropna().max().to_pydatetime() if len(ts_all.dropna()) > 0 else now - timedelta(hours=24))
+
+    gap_hours = max(0.0, (now - last_sync_ts).total_seconds() / 3600.0)
+    rng = np.random.default_rng()
+    existing_ts = set(df["timestamp"].astype(str).tolist()) if "timestamp" in df.columns else set()
+    new_rows: List[Dict[str, Any]] = []
+
+    if gap_hours > 24.0:
+        past_days = max(2, min(92, int(math.ceil(gap_hours / 24.0)) + 1))
+        recent = fetch_open_meteo_historical_weather(lat=lat, lng=lng, past_days=past_days)
+        if not recent:
+            return df
+
+        weather_by_hour = _index_weather_by_hour(recent)
+        start_hour = max(
+            (now - timedelta(days=past_days)).replace(minute=0, second=0, microsecond=0),
+            (last_sync_ts + timedelta(hours=1)).replace(minute=0, second=0, microsecond=0),
+        )
+        end_hour = now.replace(minute=0, second=0, microsecond=0)
+        cursor = start_hour
+        fallback_idx = 0
+        while cursor <= end_hour:
+            w_row = weather_by_hour.get(cursor) or recent[fallback_idx % len(recent)]
+            for q in range(4):
+                slot_ts = cursor + timedelta(minutes=q * 15)
+                if slot_ts > now:
+                    continue
+                ts_iso = slot_ts.isoformat()
+                if ts_iso in existing_ts:
+                    continue
+                existing_ts.add(ts_iso)
+                new_rows.append(
+                    build_record_from_weather(
+                        w_row, rng, slot_ts, q % 4, 0.18, "daily_weather_sync", 0.035
+                    )
+                )
+            cursor += timedelta(hours=1)
+            fallback_idx += 1
+    else:
+        recent = fetch_open_meteo_historical_weather(lat=lat, lng=lng, past_days=2)
+        tail = recent[-24:] if len(recent) >= 24 else recent
+        if not tail:
+            return df
+        for i in range(96):
+            slot_ts = now - timedelta(minutes=int((96 - i) * 15))
+            ts_iso = slot_ts.isoformat()
+            if ts_iso in existing_ts:
+                continue
+            existing_ts.add(ts_iso)
+            new_rows.append(
+                build_record_from_weather(
+                    tail[i % len(tail)], rng, slot_ts, i % 4, 0.18, "daily_weather_sync", 0.035
+                )
+            )
+
+    if not new_rows:
         return df
-    rng, now = np.random.default_rng(), datetime.now(timezone.utc)
-    new_rows = [build_record_from_weather(tail[i % len(tail)], rng, now - timedelta(minutes=int((96 - i) * 15)), i % 4, 0.18, "daily_weather_sync", 0.035) for i in range(96)]
-    updated = pd.concat([df, pd.DataFrame(new_rows, columns=DATASET_COLUMNS)], ignore_index=True).iloc[-MAX_DATASET_ROWS:].reset_index(drop=True)
+
+    updated = pd.concat([df[DATASET_COLUMNS], pd.DataFrame(new_rows, columns=DATASET_COLUMNS)], ignore_index=True)
+    updated["_sort_ts"] = _parse_iso_timestamps(updated["timestamp"])
+    updated = (
+        updated.drop_duplicates(subset=["timestamp"], keep="last")
+        .sort_values("_sort_ts", kind="mergesort")
+        .drop(columns=["_sort_ts"])
+        .iloc[-MAX_DATASET_ROWS:]
+        .reset_index(drop=True)
+    )
     with DATASET_LOCK:
         write_path = resolve_data_write_path(DATASET_FILENAME)
         updated.to_csv(write_path, index=False)
@@ -101,7 +190,7 @@ def get_dataset_counts(df: Optional[pd.DataFrame] = None) -> Dict[str, int]:
                 df = pd.read_csv(read_path)
         if df is None or len(df) == 0 or "timestamp" not in df.columns:
             return {"total_records": 0 if df is None else len(df), "recent_24h_records": 0, "recent_7d_records": 0}
-        ts, now = pd.to_datetime(df["timestamp"], utc=True, errors="coerce"), pd.Timestamp.now(tz="UTC")
+        ts, now = _parse_iso_timestamps(df["timestamp"]), pd.Timestamp.now(tz="UTC")
         return {"total_records": int(len(df)), "recent_24h_records": int((ts >= (now - pd.Timedelta(hours=24))).sum()), "recent_7d_records": int((ts >= (now - pd.Timedelta(days=7))).sum())}
     except Exception:
         return {"total_records": 0, "recent_24h_records": 0, "recent_7d_records": 0}

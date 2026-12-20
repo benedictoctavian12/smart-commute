@@ -1,6 +1,6 @@
 import math
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import httpx
@@ -34,15 +34,19 @@ AQ_COLUMNS = ["timestamp", *AQ_FEATURE_COLUMNS, AQ_TARGET_COLUMN]
 
 def fetch_open_meteo_air_quality(
     lat: float = JAKARTA_LAT, lng: float = JAKARTA_LNG, past_days: int = 90,
-) -> Dict[int, Dict[str, float]]:
-    """Fetch hourly PM2.5, PM10, CO, and NO2 from Open-Meteo Air Quality API."""
-    url = f"{OPEN_METEO_AQ_URL}?latitude={lat}&longitude={lng}&hourly=pm2_5,pm10,carbon_monoxide,nitrogen_dioxide&past_days={past_days}&timezone=auto"
-    by_idx: Dict[int, Dict[str, float]] = {}
+) -> Dict[int, Dict[str, Any]]:
+    """Fetch hourly PM2.5, PM10, CO, and NO2 up to today from Open-Meteo Air Quality API."""
+    safe_past_days = max(1, min(92, int(past_days)))
+    url = (
+        f"{OPEN_METEO_AQ_URL}?latitude={lat}&longitude={lng}"
+        f"&hourly=pm2_5,pm10,carbon_monoxide,nitrogen_dioxide&past_days={safe_past_days}&forecast_days=1&timezone=auto"
+    )
+    by_idx: Dict[int, Dict[str, Any]] = {}
     try:
         try:
-            client = httpx.Client(transport=httpx.HTTPTransport(local_address="0.0.0.0"), timeout=4.0)
+            client = httpx.Client(transport=httpx.HTTPTransport(local_address="0.0.0.0"), timeout=8.0)
         except Exception:
-            client = httpx.Client(timeout=4.0)
+            client = httpx.Client(timeout=8.0)
         with client:
             resp = client.get(url)
             if resp.status_code == 200:
@@ -53,7 +57,22 @@ def fetch_open_meteo_air_quality(
                     p25, p10 = (pm25s[i] if i < len(pm25s) else None), (pm10s[i] if i < len(pm10s) else None)
                     co, no2 = (cos[i] if i < len(cos) else None), (no2s[i] if i < len(no2s) else None)
                     if p25 is not None and p10 is not None:
-                        by_idx[i] = {"pm2_5": float(p25), "pm10": float(p10), "carbon_monoxide": float(co or 420.0), "nitrogen_dioxide": float(no2 or 24.0)}
+                        ts_iso = None
+                        try:
+                            dt = datetime.fromisoformat(str(times[i]))
+                            dt = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+                            ts_iso = dt.isoformat()
+                        except Exception:
+                            pass
+                        entry: Dict[str, Any] = {
+                            "pm2_5": float(p25),
+                            "pm10": float(p10),
+                            "carbon_monoxide": float(co or 420.0),
+                            "nitrogen_dioxide": float(no2 or 24.0),
+                        }
+                        if ts_iso:
+                            entry["timestamp"] = ts_iso
+                        by_idx[i] = entry
     except Exception as exc:
         logger.warning("Open-Meteo AQ fallback activated: %s", exc)
     return by_idx
@@ -93,7 +112,20 @@ def ensure_aq_dataset(refresh: bool = False, min_rows: int = 4320) -> pd.DataFra
     weather_rows = fetch_open_meteo_historical_weather(lat=JAKARTA_LAT, lng=JAKARTA_LNG, past_days=90)
     aq_map = fetch_open_meteo_air_quality(lat=JAKARTA_LAT, lng=JAKARTA_LNG, past_days=90)
     rng = np.random.default_rng(42)
-    records = [build_aq_row(weather_rows[i % len(weather_rows)], aq_map.get(i % max(1, len(weather_rows))), rng, i) for i in range(max(min_rows, len(weather_rows)))]
+    base_len = max(1, len(weather_rows))
+    records = []
+    for i in range(max(min_rows, base_len)):
+        w_row = weather_rows[i % base_len]
+        pass_idx = i // base_len
+        ts_override = None
+        if pass_idx > 0 and w_row.get("timestamp"):
+            try:
+                base_dt = datetime.fromisoformat(str(w_row["timestamp"]))
+                base_dt = base_dt.replace(tzinfo=timezone.utc) if base_dt.tzinfo is None else base_dt
+                ts_override = (base_dt + timedelta(minutes=30 * pass_idx)).isoformat()
+            except Exception:
+                ts_override = None
+        records.append(build_aq_row(w_row, aq_map.get(i % base_len), rng, i, ts_override=ts_override))
     df = pd.DataFrame(records, columns=AQ_COLUMNS)
     with AQ_LOCK:
         write_path = resolve_data_write_path(AQ_DATASET_FILENAME, copy_if_missing=False)
